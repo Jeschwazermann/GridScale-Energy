@@ -11,6 +11,8 @@ import ResultsPage from "./pages/ResultsPage";
 
 import LoginPage from "./pages/installer/LoginPage";
 import SignupPage from "./pages/installer/SignupPage";
+import ForgotPasswordPage from "./pages/installer/ForgotPasswordPage";
+import ResetPasswordPage from "./pages/installer/ResetPasswordPage";
 import DashboardHome from "./pages/installer/DashboardHome";
 import CustomerList from "./pages/installer/CustomerList";
 import CustomerDetail from "./pages/installer/CustomerDetail";
@@ -70,6 +72,14 @@ export default function App() {
         <Route path="/installer/login" element={<LoginPage />} />
         <Route path="/installer/signup" element={<SignupPage />} />
         <Route path="/auth/confirm" element={<AuthConfirmPage />} />
+        <Route
+          path="/installer/forgot-password"
+          element={<ForgotPasswordPage />}
+        />
+        <Route
+          path="/installer/reset-password"
+          element={<ResetPasswordPage />}
+        />
         {/* ── Installer app (protected + error boundary) ── */}
         <Route
           path="/installer/dashboard"

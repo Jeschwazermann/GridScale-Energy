@@ -429,6 +429,19 @@ export function AuthProvider({ children }) {
     setProfile(null);
   };
 
+  /* ── Password reset ── */
+  const resetPassword = async (email) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/installer/reset-password`,
+    });
+    if (error) throw error;
+  };
+
+  const updatePassword = async (password) => {
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw error;
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -439,6 +452,8 @@ export function AuthProvider({ children }) {
         signIn,
         signOut,
         refreshProfile,
+        resetPassword,
+        updatePassword,
       }}
     >
       {children}
