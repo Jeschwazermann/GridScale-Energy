@@ -45,15 +45,27 @@ export async function deliverNext() {
     .eq("reference",first.reference).select().maybeSingle());
   if(!row) return;
   const path=row.consumer_id+"/"+row.reference+".pdf";
-  let pdf;
-  if(row.pdf_path) pdf=Buffer.from(await (await read(bucket().download(path))).arrayBuffer());
-  else {
-    pdf=await makeReport(row.snapshot);
-    await read(bucket().upload(path,pdf,{contentType:"application/pdf",upsert:true}));
-    await read(orders().update({pdf_path:path}).eq("reference",row.reference));
+  let stage="download";
+  try {
+    let pdf;
+    if(row.pdf_path) {
+      pdf=Buffer.from(await (await read(bucket().download(row.pdf_path))).arrayBuffer());
+    } else {
+      stage="render";
+      pdf=await makeReport(row.snapshot);
+      stage="upload";
+      await read(bucket().upload(path,pdf,{contentType:"application/pdf",upsert:true}));
+      stage="save-path";
+      await read(orders().update({pdf_path:path}).eq("reference",row.reference));
+    }
+    stage="email";
+    await mail(row.email,"Your GridScale Africa energy report",
+      "Your technical assessment is attached. Retrieve another copy at "+process.env.CLIENT_URL+"/reports",
+      "report-"+row.reference,[{filename:"GridScale-energy.pdf",content:pdf.toString("base64")}]);
+    stage="mark-delivered";
+    await read(orders().update({delivered_at:new Date().toISOString()}).eq("reference",row.reference));
+  } catch (cause) {
+    // Keep provider messages, addresses and assessment data out of production logs.
+    throw Object.assign(new Error("Report delivery failed",{cause}),{stage});
   }
-  await mail(row.email,"Your GridScale Africa energy report",
-    "Your technical assessment is attached. Retrieve another copy at "+process.env.CLIENT_URL+"/reports",
-    "report-"+row.reference,[{filename:"GridScale-energy.pdf",content:pdf.toString("base64")}]);
-  await read(orders().update({delivered_at:new Date().toISOString()}).eq("reference",row.reference));
 }

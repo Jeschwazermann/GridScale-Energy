@@ -1,7 +1,7 @@
 import {expect,it,vi,afterEach} from "vitest";
 import {createHmac} from "node:crypto";
 import {signatureValid,verifyCharge,paystack,prices} from "../../services/payments.js";
-import {reportSnapshot,reportHtml} from "../../services/report.js";
+import {reportSnapshot,reportDocument,makeReport} from "../../services/report.js";
 import {mail} from "../../services/fulfilment.js";
 afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();});
 it("authenticates original webhook bytes with timestamp and rejects stale events",()=>{
@@ -30,9 +30,19 @@ it("uses isolated provider requests for test checkout and email delivery",async(
   await mail("buyer@example.org","Example","Test","unique-key");
   expect(send.mock.calls[1][1].headers["Idempotency-Key"]).toBe("unique-key");
 });
-it("recalculates the guest snapshot and escapes appliance names",()=>{
+it("recalculates the guest snapshot and renders appliance names as literal text",()=>{
   const snap=reportSnapshot({appliances:[{name:"<b>Fan</b>",power:60,units:2,hours:8}],gridHours:24,gridTariff:100,capex:2000000,lifespan:25,result:{energy:{dailyKWh:100}}});
   expect(snap.result.energy.dailyKWh).toBeCloseTo(.96);
-  expect(reportHtml(snap)).toContain("&lt;b&gt;Fan");
-  expect(reportHtml(snap)).not.toMatch(/undefined|NaN/);
+  expect(JSON.stringify(reportDocument(snap))).toContain("<b>Fan");
+  expect(JSON.stringify(reportDocument(snap))).not.toMatch(/undefined|NaN/);
+});
+
+it.each([1,50])("renders a complete PDF for %i loads without Chrome",async count=>{
+  vi.stubEnv("PUPPETEER_EXECUTABLE_PATH","/missing/browser");
+  const loads=Array.from({length:count},(_,index)=>({name:"Fan "+index+"x".repeat(90),power:60,units:1,hours:8}));
+  const snapshot=reportSnapshot({appliances:loads,gridHours:12,gridTariff:100,capex:2000000,lifespan:25});
+  const pdf=await makeReport(JSON.parse(JSON.stringify(snapshot)));
+  expect(pdf.subarray(0,5).toString()).toBe("%PDF-");
+  expect(pdf.subarray(-10).toString()).toContain("%%EOF");
+  expect(pdf.toString("latin1").match(/\/Type \/Page\b/g).length).toBeGreaterThanOrEqual(count===1?2:3);
 });
