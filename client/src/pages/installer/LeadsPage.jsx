@@ -1,404 +1,167 @@
-import { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
-import {
-  Inbox,
-  MapPin,
-  Phone,
-  Mail,
-  AlertCircle,
-  UserPlus,
-  CheckCircle,
-  Clock,
-} from "lucide-react";
-import InstallerLayout from "../../layouts/installer";
+import { useEffect, useState } from "react";
+import { useNavigate, useOutletContext } from "react-router-dom";
+import { ArrowRight, Mail, MapPin, Phone, RefreshCw, UserPlus } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../contexts/useAuth";
 import { claimLead, convertLead } from "../../services/installerApi";
+import { formatDate, formatNaira } from "../../utils/formatters";
+import { Badge, Button, Card, EmptyState, ErrorState, Input, PageHeader, Skeleton } from "../../components/installer/ui";
 
-/* ─── Status tabs ────────────────────────────────────────────── */
-const TABS = [
-  { value: "new", label: "New Leads", color: "text-amber-600" },
-  { value: "claimed", label: "Claimed", color: "text-blue-600" },
-  { value: "converted", label: "Converted", color: "text-teal-600" },
-  { value: "lost", label: "Lost", color: "text-gray-400" },
-];
-
-const STATUS_STYLES = {
-  new: "bg-amber-50 text-amber-700",
-  claimed: "bg-blue-50 text-blue-700",
-  converted: "bg-teal-50 text-teal-700",
-  lost: "bg-gray-100 text-gray-500",
+const stages = {
+  new: { label: "Available", tone: "warning", empty: "No new quote requests" },
+  claimed: { label: "Claimed", tone: "info", empty: "You haven’t claimed any leads yet" },
+  converted: { label: "Converted", tone: "success", empty: "No leads converted yet" },
+  lost: { label: "Lost", tone: "neutral", empty: "No lost leads" },
 };
 
-/* ─── Formatters ─────────────────────────────────────────────── */
-const fmtShort = (v) => {
-  if (!v || v <= 0) return null;
-  if (v >= 1_000_000) return `₦${(v / 1_000_000).toFixed(1)}M`;
-  if (v >= 1_000) return `₦${(v / 1_000).toFixed(0)}K`;
-  return `₦${Math.round(v)}`;
-};
-
-const fmtDate = (d) =>
-  d
-    ? new Date(d).toLocaleDateString("en-NG", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
-    : "—";
-
-const timeAgo = (d) => {
-  if (!d) return "";
-  const diff = Date.now() - new Date(d).getTime();
-  const mins = Math.floor(diff / 60000);
-  const hours = Math.floor(diff / 3600000);
-  const days = Math.floor(diff / 86400000);
-  if (mins < 60) return `${mins}m ago`;
-  if (hours < 24) return `${hours}h ago`;
-  return `${days}d ago`;
-};
-
-/* ─── Skeleton card ──────────────────────────────────────────── */
-const SkeletonCard = () => (
-  <div className="bg-white rounded-2xl border border-gray-100 p-5 animate-pulse space-y-3">
-    <div className="flex items-center gap-3">
-      <div className="w-10 h-10 bg-gray-100 rounded-full" />
-      <div className="space-y-2 flex-1">
-        <div className="h-3 bg-gray-100 rounded w-32" />
-        <div className="h-2.5 bg-gray-100 rounded w-24" />
+function LeadCard({ lead, pending, act }) {
+  const stage = stages[lead.status];
+  const savings = lead.calculator_result?.comparison?.savingsPerYear;
+  const location = [lead.lga, lead.state].filter(Boolean).join(", ");
+  const isNew = lead.status === "new";
+  return (
+    <Card className="flex min-w-0 flex-col gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="ui-title wrap-anywhere">{lead.name}</h2>
+          <p className="ui-caption mt-1">Requested {formatDate(lead.created_at)}</p>
+        </div>
+        <Badge tone={stage.tone}>{stage.label}</Badge>
       </div>
-    </div>
-    <div className="h-2.5 bg-gray-100 rounded w-40" />
-    <div className="h-8 bg-gray-100 rounded-xl w-28" />
-  </div>
-);
+      <div className="space-y-2 text-gray-500">
+        {location && <p className="flex items-center gap-2"><MapPin size={15} />{location}</p>}
+        {lead.phone && <a className="flex items-center gap-2 hover:underline" href={`tel:${lead.phone}`}><Phone size={15} />{lead.phone}</a>}
+        {lead.email && <a className="flex items-center gap-2 wrap-anywhere hover:underline" href={`mailto:${lead.email}`}><Mail size={15} />{lead.email}</a>}
+      </div>
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
+        <div>
+          <p className="ui-caption">Est. yearly savings</p>
+          <p className="mt-1 font-semibold">{formatNaira(savings)}</p>
+        </div>
+        {(isNew || lead.status === "claimed") && (
+          <Button disabled={pending != null} onClick={() => act(lead)}>
+            {pending === lead.id ? (isNew ? "Claiming…" : "Converting…") : isNew
+              ? <><UserPlus size={16} />Claim lead</>
+              : <>Convert to customer<ArrowRight size={16} /></>}
+          </Button>
+        )}
+      </div>
+    </Card>
+  );
+}
 
-/* ─── LeadsPage ──────────────────────────────────────────────── */
 export default function LeadsPage() {
+  const { refreshLeads } = useOutletContext();
   const { user } = useAuth();
   const navigate = useNavigate();
-
   const [leads, setLeads] = useState([]);
+  const [active, setActive] = useState("new");
+  const [query, setQuery] = useState("");
+  const [pending, setPending] = useState(null);
+  const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [activeTab, setActiveTab] = useState("new");
-  const [actionId, setActionId] = useState(null); // id of lead being actioned
+  const [failed, setFailed] = useState(false);
+  const [feedback, setFeedback] = useState("");
 
-  // Bumped to force a re-fetch from explicit user actions (e.g. a failed
-  // claim) without calling back into a function the effect owns.
-  const [refreshTick, setRefreshTick] = useState(0);
-
-  // Tracks the in-flight fetch's "owner" so a resolving request can check
-  // whether it's still the most recent one before touching state.
-  const fetchIdRef = useRef(0);
-
-  /* ── Load leads: fires on mount, on user change, and on explicit refresh ── */
   useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-    const fetchId = ++fetchIdRef.current;
-
-    (async () => {
-      setLoading(true);
-      setError(null);
-
-      const { data, error: err } = await supabase
-        .from("leads")
-        .select("*")
-        .or(`claimed_by.is.null,claimed_by.eq.${user.id}`)
-        .order("created_at", { ascending: false });
-
-      // Bail if a newer fetch has started, or we've unmounted, since this
-      // result is now stale and would otherwise win a last-write-wins race.
-      if (cancelled || fetchId !== fetchIdRef.current) return;
-
-      if (err) setError(err.message);
-      else setLeads(data ?? []);
-      setLoading(false);
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user, refreshTick]);
-
-  /* ── Claim a lead ── */
-  const handleClaim = async (leadId) => {
-    setActionId(leadId);
-    try {
-      await claimLead(leadId);
-      setLeads((prev) =>
-        prev.map((l) =>
-          l.id === leadId
-            ? { ...l, claimed_by: user.id, status: "claimed" }
-            : l,
-        ),
-      );
-      setActiveTab("claimed");
-    } catch {
-      // Re-sync via the effect (current `user`, no stale closure) instead
-      // of calling a standalone loadLeads() that could close over a
-      // since-changed user.
-      setRefreshTick((t) => t + 1);
-    } finally {
-      setActionId(null);
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function load() {
+      try {
+        const rows = [];
+        while (!signal.aborted) {
+          const { data, error, count } = await supabase.from("leads")
+            .select("id,name,phone,email,state,lga,created_at,status,claimed_by,calculator_result", { count: "exact" })
+            .or(`claimed_by.is.null,claimed_by.eq.${user.id}`)
+            .order("created_at", { ascending: false }).order("id")
+            .range(rows.length, rows.length + 499).abortSignal(signal);
+          if (signal.aborted) return;
+          if (error) throw error;
+          rows.push(...data);
+          if (!data.length || rows.length >= count) break;
+        }
+        setLeads(rows.filter((lead) => lead.status === "new" ? !lead.claimed_by : lead.claimed_by === user.id));
+      } catch {
+        if (!signal.aborted) setFailed(true);
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
     }
-  };
+    load();
+    return () => controller.abort();
+  }, [user.id, revision]);
 
-  /* ── Convert lead → create customer + mark converted ── */
-  const handleConvert = async (lead) => {
-    setActionId(lead.id);
+  function reload() {
+    setLoading(true);
+    setFailed(false);
+    setRevision((value) => value + 1);
+    refreshLeads();
+  }
+
+  async function act(lead) {
+    if (pending != null) return;
+    setPending(lead.id);
+    setFeedback("");
     try {
-      /* Backend creates customer + marks lead converted in one operation.
-         Returns customerId for navigation. */
-      const { data } = await convertLead(lead.id);
-
-      // console.log("[handleConvert] Response:", data);
-
-      setLeads((prev) =>
-        prev.map((l) => (l.id === lead.id ? { ...l, status: "converted" } : l)),
-      );
-
-      /* Navigate to the new customer created by the backend */
-      navigate(`/installer/customers/${data.customerId}`);
+      if (lead.status === "new" && !lead.claimed_by) {
+        const response = await claimLead(lead.id);
+        setLeads((rows) => rows.map((row) => row.id === lead.id
+          ? { ...row, ...response?.data, status: "claimed", claimed_by: user.id } : row));
+        setActive("claimed");
+        setFeedback(`You claimed ${lead.name}. You can now convert this lead to a customer.`);
+        refreshLeads();
+      } else if (lead.claimed_by === user.id && lead.status === "claimed") {
+        const { data } = await convertLead(lead.id);
+        if (!data.customerId) throw new Error("Missing customer");
+        navigate(`/installer/customers/${data.customerId}`);
+      }
     } catch (err) {
-      console.error(
-        "[handleConvert] Error:",
-        err.response?.data || err.message,
-      );
-      setError(err.response?.data?.error || "Failed to convert lead.");
-      setRefreshTick((t) => t + 1);
+      setFeedback(lead.status === "claimed"
+        ? "Couldn’t confirm conversion. Check Customers before trying again."
+        : err.response?.status === 409 ? "This lead is no longer available." : "Couldn’t confirm the claim. Check your claimed leads.");
+      reload();
     } finally {
-      setActionId(null);
+      setPending(null);
     }
-  };
+  }
 
-  /* ── Filter ── */
-  const filtered = leads.filter((l) => {
-    if (activeTab === "new") return l.status === "new" && !l.claimed_by;
-    if (activeTab === "claimed")
-      return l.status === "claimed" && l.claimed_by === user.id;
-    if (activeTab === "converted") return l.status === "converted";
-    if (activeTab === "lost") return l.status === "lost";
-    return true;
-  });
-
-  const countForTab = (tab) => {
-    if (tab === "new")
-      return leads.filter((l) => l.status === "new" && !l.claimed_by).length;
-    if (tab === "claimed")
-      return leads.filter(
-        (l) => l.status === "claimed" && l.claimed_by === user.id,
-      ).length;
-    if (tab === "converted")
-      return leads.filter((l) => l.status === "converted").length;
-    if (tab === "lost") return leads.filter((l) => l.status === "lost").length;
-    return 0;
-  };
-
+  const search = query.trim().toLowerCase();
+  const matches = leads.filter((lead) => !search || [lead.name, lead.email, lead.phone, lead.state, lead.lga]
+    .some((field) => field?.toLowerCase().includes(search)));
+  const visible = matches.filter((lead) => lead.status === active);
   return (
-    <InstallerLayout>
-      <div className="max-w-5xl mx-auto space-y-6">
-        {/* ── Page Header ── */}
-        <div>
-          <h1 className="font-display font-bold text-2xl text-gray-900">
-            Leads
-          </h1>
-          <p className="text-gray-400 text-sm mt-0.5">
-            Consumers who clicked "Get Solar Quote" on the calculator
-          </p>
-        </div>
-
-        {/* ── Error ── */}
-        {error && (
-          <div className="bg-red-50 border border-red-100 rounded-xl px-5 py-4 flex items-center gap-3">
-            <AlertCircle size={16} className="text-red-500 shrink-0" />
-            <p className="text-sm text-red-600">{error}</p>
-          </div>
-        )}
-
-        {/* ── How leads work ── */}
-        <div className="bg-teal-50 border border-teal-100 rounded-2xl px-6 py-4 flex items-start gap-3">
-          <Inbox size={16} className="text-teal-600 shrink-0 mt-0.5" />
-          <p className="text-sm text-teal-700 leading-relaxed">
-            New leads appear when someone uses the free calculator and clicks{" "}
-            <strong>"Get Solar Quote"</strong>. Unclaimed leads are visible to
-            all installers — claim one to lock it in as yours.
-          </p>
-        </div>
-
-        {/* ── Status tabs ── */}
-        <div className="flex gap-1 bg-white rounded-2xl border border-gray-100 shadow-sm p-1.5">
-          {TABS.map(({ value, label }) => {
-            const count = countForTab(value);
-            const active = activeTab === value;
-            return (
-              <button
-                key={value}
-                onClick={() => setActiveTab(value)}
-                className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition-all ${
-                  active
-                    ? "bg-teal-600 text-white shadow-sm"
-                    : `text-gray-400 hover:text-gray-600 hover:bg-gray-50`
-                }`}
-              >
-                {label}
-                {count > 0 && (
-                  <span
-                    className={`text-xs font-bold px-1.5 py-0.5 rounded-full ${
-                      active
-                        ? "bg-teal-500 text-white"
-                        : "bg-gray-100 text-gray-500"
-                    }`}
-                  >
-                    {count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* ── Lead cards ── */}
-        {loading ? (
-          <div className="grid md:grid-cols-2 gap-4">
-            {Array(4)
-              .fill(null)
-              .map((_, i) => (
-                <SkeletonCard key={i} />
+    <div className="mx-auto max-w-6xl space-y-5">
+      <PageHeader title="Leads" description="Claim a calculator request to follow up and create a customer record."
+        action={<Button variant="secondary" disabled={loading || pending != null}
+          onClick={() => { setFeedback(""); reload(); }}><RefreshCw size={15} />Refresh</Button>} />
+      {feedback && <p role="status" className="rounded-xl border border-gray-100 bg-white p-4">{feedback}</p>}
+      {failed ? <ErrorState onRetry={reload}>Couldn’t load leads. Check your connection and retry.</ErrorState>
+        : loading ? <div role="status">Loading leads…<Skeleton className="mt-3 h-56" /></div> : (
+          <>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" role="group" aria-label="Lead status">
+              {Object.entries(stages).map(([key, stage]) => (
+                <button key={key} aria-pressed={key === active}
+                  onClick={() => { setActive(key); setFeedback(""); }}
+                  className="cursor-pointer rounded-2xl border border-gray-100 bg-white p-4 text-left font-medium hover:border-teal-600 aria-pressed:bg-(--forest) aria-pressed:text-white">
+                  {stage.label}
+                  <span className="ui-metric mt-2 block">{matches.filter((lead) => lead.status === key).length}</span>
+                </button>
               ))}
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm px-6 py-16 text-center">
-            <Inbox size={36} className="text-gray-200 mx-auto mb-3" />
-            <p className="text-sm font-semibold text-gray-400">
-              {activeTab === "new"
-                ? "No new leads right now"
-                : `No ${activeTab} leads`}
-            </p>
-            {activeTab === "new" && (
-              <p className="text-xs text-gray-400 mt-1 max-w-xs mx-auto">
-                Leads appear when people use the public calculator and request a
-                quote. Share your GridScale Africa link to generate more leads.
-              </p>
+            </div>
+            <div className="max-w-lg">
+              <Input label="Search leads" type="search" placeholder="Name, email, phone or location"
+                value={query} onChange={(e) => setQuery(e.target.value)} />
+            </div>
+            {visible.length ? (
+              <div className="grid gap-4 lg:grid-cols-2">
+                {visible.map((lead) => <LeadCard key={lead.id} lead={lead} pending={pending} act={act} />)}
+              </div>
+            ) : (
+              <Card><EmptyState title={search ? "No matches in this stage" : stages[active].empty}
+                action={search && <Button variant="secondary" onClick={() => setQuery("")}>Clear search</Button>} /></Card>
             )}
-          </div>
-        ) : (
-          <div className="grid md:grid-cols-2 gap-4">
-            {filtered.map((lead) => {
-              const savings =
-                lead.calculator_result?.comparison?.savingsPerYear;
-              const savingsLabel = fmtShort(savings);
-              const isClaimed = lead.claimed_by === user.id;
-              const isActioning = actionId === lead.id;
-
-              return (
-                <div
-                  key={lead.id}
-                  className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col gap-4"
-                >
-                  {/* Header */}
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-amber-100 rounded-full flex items-center justify-center shrink-0">
-                        <span className="text-amber-700 text-sm font-bold font-display">
-                          {lead.name.charAt(0).toUpperCase()}
-                        </span>
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-gray-800">
-                          {lead.name}
-                        </p>
-                        <div className="flex flex-wrap gap-2 mt-0.5">
-                          {lead.phone && (
-                            <span className="flex items-center gap-1 text-xs text-gray-400">
-                              <Phone size={10} />
-                              {lead.phone}
-                            </span>
-                          )}
-                          {lead.email && (
-                            <span className="flex items-center gap-1 text-xs text-gray-400">
-                              <Mail size={10} />
-                              {lead.email}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                    {/* Status badge */}
-                    <span
-                      className={`text-xs font-semibold px-2 py-1 rounded-full shrink-0 capitalize ${
-                        STATUS_STYLES[lead.status] ?? STATUS_STYLES.new
-                      }`}
-                    >
-                      {lead.status}
-                    </span>
-                  </div>
-
-                  {/* Details */}
-                  <div className="space-y-1.5">
-                    {lead.state && (
-                      <p className="flex items-center gap-1.5 text-xs text-gray-500">
-                        <MapPin size={11} className="text-gray-300" />
-                        {lead.state}
-                        {lead.lga ? `, ${lead.lga}` : ""}
-                      </p>
-                    )}
-                    {savingsLabel && (
-                      <p className="text-xs font-semibold text-teal-600">
-                        ☀️ {savingsLabel}/yr potential savings from calculator
-                      </p>
-                    )}
-                    <p className="flex items-center gap-1.5 text-xs text-gray-400">
-                      <Clock size={11} />
-                      {timeAgo(lead.created_at)} · {fmtDate(lead.created_at)}
-                    </p>
-                  </div>
-
-                  {/* Actions */}
-                  <div className="flex items-center gap-2 pt-1">
-                    {lead.status === "new" && !lead.claimed_by && (
-                      <button
-                        onClick={() => handleClaim(lead.id)}
-                        disabled={isActioning}
-                        className="inline-flex items-center gap-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-all"
-                      >
-                        {isActioning ? (
-                          "Claiming…"
-                        ) : (
-                          <>
-                            <UserPlus size={13} /> Claim Lead
-                          </>
-                        )}
-                      </button>
-                    )}
-                    {lead.status === "claimed" && isClaimed && (
-                      <button
-                        onClick={() => handleConvert(lead)}
-                        disabled={isActioning}
-                        className="inline-flex items-center gap-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-all"
-                      >
-                        {isActioning ? (
-                          "Converting…"
-                        ) : (
-                          <>
-                            <CheckCircle size={13} /> Convert to Customer
-                          </>
-                        )}
-                      </button>
-                    )}
-                    {lead.status === "converted" && (
-                      <span className="flex items-center gap-1.5 text-xs font-semibold text-teal-600">
-                        <CheckCircle size={13} /> Converted to customer
-                      </span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          </>
         )}
-      </div>
-    </InstallerLayout>
+    </div>
   );
 }

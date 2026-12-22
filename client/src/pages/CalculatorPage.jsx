@@ -528,6 +528,7 @@ export default function CalculatorPage() {
     try {
       const payload = {
         appliances: appliances.map((a) => ({
+          name: a.name,
           power: parseFloat(a.power),
           hours: parseFloat(a.hours),
           days: 365,
@@ -549,6 +550,7 @@ export default function CalculatorPage() {
       navigate("/calculator/results", {
         state: {
           result: res,
+          reportInputs: payload,
           lifespan: parseFloat(settings.lifespan),
           suggestedCapex: capexSuggestion,
           currentCapex: parseFloat(settings.capex),

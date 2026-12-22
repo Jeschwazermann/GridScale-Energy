@@ -79,3 +79,33 @@ export const updateProfileHeader = (profileId, payload) =>
 
 export const updateProfileAppliances = (profileId, payload) =>
   api.put(`/api/profiles/${profileId}/appliances`, payload);
+
+export const fetchQuotationPdf = (id) =>
+  api.get(`/api/quotations/${id}/pdf`, { responseType: "blob" });
+
+export const engineeringTools = () => api.get("/api/engineering");
+export const engineeringHistory = () => api.get("/api/engineering/scenarios");
+export const runEngineering = payload => api.post("/api/engineering", payload);
+export const fetchWorkspace = () => api.get("/api/installer/workspace");
+
+export async function loadCatalogue() {
+  const rows = [];
+  for (;;) {
+    const {data} = await api.get("/api/catalogue", {params:{offset:rows.length}});
+    rows.push(...data);
+    if (data.length < 200) return rows;
+  }
+}
+export const saveCatalogue = items => api.put("/api/catalogue", {items});
+export const deleteEquipment = sku => api.delete("/api/catalogue", {params:{sku}});
+
+export const proposalApi = {
+  packages: () => api.get("/api/proposals/packages"),
+  save: (name,items) => api.put("/api/proposals/packages",{name,items}),
+  remove: name => api.delete("/api/proposals/packages",{params:{name}}),
+  history: id => api.get(`/api/proposals/${id}/history`),
+  share: (id,body) => api.post(`/api/proposals/${id}/share`,body),
+};
+
+export const subscribe = product => api.post("/api/billing/subscribe",{product});
+export const billingHistory = () => api.get("/api/billing/history");

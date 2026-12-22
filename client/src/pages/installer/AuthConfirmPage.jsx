@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import AuthSplitLayout from "./AuthSplitLayout";
+import { Button } from "../../components/installer/ui";
 import { supabase } from "../../lib/supabase";
 
 /* Landing page for the confirmation link in the signup email:
@@ -41,34 +43,26 @@ export default function AuthConfirmPage() {
       }
       // Session is now active; AuthContext will create the installer
       // profile from the signup metadata on the SIGNED_IN event.
-      navigate("/installer/dashboard", { replace: true });
-    });
+      navigate(type === "recovery" ? "/installer/reset-password" : "/installer/dashboard", { replace: true });
+    }).catch(() => setVerifyError("Couldn’t verify this link. Check your connection and try again."));
   }, [token_hash, type, navigate]);
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
+    <AuthSplitLayout>
       {error ? (
-        <div className="max-w-sm text-center">
-          <h1 className="text-lg font-semibold text-gray-900">{error}</h1>
-          <p className="mt-2 text-sm text-gray-500">
-            Sign in to continue. If your account isn't confirmed yet, sign up
-            again to get a new link.
-          </p>
-          <Link
-            to="/installer/login"
-            className="inline-block mt-5 px-5 py-2.5 rounded-lg bg-teal-600 text-white text-sm font-semibold hover:bg-teal-700"
-          >
-            Go to sign in
-          </Link>
+        <div role="alert" className="space-y-4">
+          <h1>Link unavailable</h1>
+          <p className="text-gray-500">{error}</p>
+          <Button as={Link} to={type === "recovery" ? "/installer/forgot-password" : "/installer/login"}>
+            {type === "recovery" ? "Request a new link" : "Go to sign in"}
+          </Button>
         </div>
       ) : (
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-2 border-teal-600 border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm text-gray-500 font-medium">
-            Confirming your email…
-          </p>
-        </div>
+        <p role="status" className="flex items-center gap-3 font-medium">
+          <span className="size-6 animate-spin rounded-full border-2 border-teal-100 border-t-teal-700" />
+          Verifying your link…
+        </p>
       )}
-    </div>
+    </AuthSplitLayout>
   );
 }

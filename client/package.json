@@ -17,6 +17,7 @@
     "axios": "^1.16.1",
     "chart.js": "^4.5.1",
     "lucide-react": "^1.16.0",
+    "papaparse": "^5.7.2",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "react-router-dom": "^7.15.1"

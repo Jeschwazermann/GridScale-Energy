@@ -7,3 +7,13 @@ const PORT = process.env.PORT;
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
+
+if (process.env.BILLING_ENABLED === "true") {
+  const {deliverNext} = await import("./services/fulfilment.js");
+  async function work() {
+    try { await deliverNext(); }
+    catch { console.error("Energy report delivery failed. Scheduled for retry."); }
+    finally { setTimeout(work,15000).unref(); }
+  }
+  work();
+}

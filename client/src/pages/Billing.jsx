@@ -1,0 +1,123 @@
+import { useState,useEffect } from "react";
+import { Link,useLocation } from "react-router-dom";
+import axios from "axios";
+import { billingHistory,subscribe } from "../services/installerApi";
+
+const billing=axios.create({baseURL:import.meta.env.VITE_API_URL});
+const button="rounded-xl bg-teal-800 px-4 py-3 font-semibold text-white disabled:opacity-50";
+const field="min-w-0 w-full rounded-xl border border-slate-300 bg-white p-3";
+function failure(error) {
+  if(error.response?.status===429) return "Please wait a minute before requesting another link.";
+  return error.response?.data?.error || "Service unavailable. Please try again later.";
+}
+
+export function ReportRequest({inputs}) {
+  const [notice,setNotice]=useState("");
+  const [busy,setBusy]=useState(false);
+  async function request(event){
+    event.preventDefault();
+    const form=Object.fromEntries(new FormData(event.currentTarget));
+    setBusy(true);
+    try {
+      await billing.post("/api/billing/reports/request",{...form,inputs});
+      setNotice("Check your inbox. Your private link expires in 30 minutes.");
+    } catch(err){setNotice(failure(err));}
+    finally{setBusy(false);}
+  }
+  return <section className="my-6 rounded-2xl border border-teal-200 bg-teal-50 p-6">
+    <h2 className="text-xl font-bold text-teal-950">{inputs?"Detailed energy report · ₦1,500":"Recover your reports"}</h2>
+    <p className="my-3 text-sm">{inputs?"Get a PDF with appliance loads, estimated solar and battery sizing, equipment costs and projected savings. Verify your email before the one-time payment. No account required.":"Use your purchase email to access past PDFs."}</p>
+    <form onSubmit={request} className="grid gap-3">
+      {inputs && <input aria-label="Name" className={field} name="name" required maxLength={100} placeholder="Full name"/>}
+      <input aria-label="Email" className={field} name="email" type="email" placeholder="Email address" required maxLength={254}/>
+      <button className={button} disabled={busy}>{busy?"Sending…":"Email my private link"}</button>
+      {notice && <p role="status">{notice}</p>}
+      {inputs && <Link className="underline" to="/reports">Recover previous reports</Link>}
+    </form>
+  </section>;
+}
+
+function Guest({token}) {
+  const [data,setData]=useState(null);
+  const [notice,setNotice]=useState("");
+  const [busy,setBusy]=useState(false);
+  useEffect(()=>{
+    if(!token) return;
+    let active=true;
+    billing.post("/api/billing/reports",{token}).then(r=>{if(active)setData(r.data);})
+      .catch(err=>{if(active)setNotice(failure(err));});
+    return ()=>{active=false;};
+  },[token]);
+  async function open(download) {
+    setBusy(true);
+    try{
+      const res=await billing.post("/api/billing/reports"+(download?"":"/checkout"),{token,download});
+      window.location.assign(download?res.data.signedUrl:res.data.url);
+    }catch(err){setNotice(failure(err));setBusy(false);}
+  }
+  return <>
+    {notice && <p role="alert">{notice}</p>}
+    {(!token || notice) && <ReportRequest/>}
+    {token && !data && !notice && <p>Checking your private link…</p>}
+    {data?.available && <section className="my-6 rounded-2xl bg-teal-50 p-6">
+      <h2 className="text-xl font-bold">Your technical report</h2>
+      <p className="my-4">Daily demand of {data.daily.toFixed(2)} kWh. One payment includes PDF delivery by email.</p>
+      <button className={button} disabled={busy} onClick={()=>open()}>Pay ₦1,500 with Paystack</button>
+    </section>}
+    {data && <section className="space-y-4">
+      <h2 className="text-xl font-bold">Purchased reports</h2>
+      {!data.reports.length && <p>No purchases yet.</p>}
+      {data.reports.map(row=><div key={row.id} className="flex flex-wrap items-center justify-between gap-2">
+        {new Date(row.date).toLocaleString("en-GB")}
+        <button disabled={busy||!row.ready} className={button} onClick={()=>open(row.id)}>{row.ready?"Download PDF":"Preparing PDF…"}</button>
+      </div>)}
+    </section>}
+  </>;
+}
+
+function Result(){
+  const [message,setMessage]=useState("Checking your payment…");
+  useEffect(()=>{
+    const reference=new URLSearchParams(location.search).get("reference");
+    billing.post("/api/billing/verify",{reference}).then(({data})=>setMessage(data.product==="report"?
+      "Payment confirmed. Your report will arrive by email. You can also use your original private link to download it once ready.":
+      "Payment confirmed. Your monthly subscription is active."))
+      .catch(()=>setMessage("Payment has not been confirmed yet. If charged, refresh this page before making another payment."));
+  },[]);
+  return <div className="space-y-5">
+    <p role="status">{message}</p>
+    <Link className="mr-4 underline" to="/reports">Recover reports</Link>
+    <Link className="underline" to="/installer/settings">Installer settings</Link>
+  </div>;
+}
+
+export default function BillingPage(){
+  const {pathname,hash}=useLocation();
+  return <main className="mx-auto max-w-xl space-y-6 p-6 py-16">
+    <Link to="/" className="font-semibold text-teal-800">GridScale Africa</Link>
+    <h1 className="text-3xl font-bold">{pathname==="/reports"?"Energy reports":"Payment status"}</h1>
+    {pathname==="/reports"?<Guest key={hash} token={hash.slice(1)}/>:<Result/>}
+  </main>;
+}
+
+export function Plans({active}){
+  const [history,setHistory]=useState([]);
+  const [busy,setBusy]=useState(false);
+  const [notice,setNotice]=useState("");
+  useEffect(()=>{billingHistory().then(r=>setHistory(r.data)).catch(()=>setNotice("Billing history unavailable."));},[]);
+  async function start(plan){
+    setBusy(true);
+    try{window.location.assign((await subscribe(plan)).data.url);}
+    catch(err){setNotice(failure(err));setBusy(false);}
+  }
+  return <section className="space-y-3 rounded-xl bg-white p-5">
+    <h2 className="ui-title">Monthly billing</h2>
+    <p>Your 14-day trial requires no card. Paid plans start immediately and renew automatically each month. Manage renewals through your Paystack subscription emails.</p>
+    {!active && <div className="flex flex-wrap gap-3">
+      <button disabled={busy} className={button} onClick={()=>start("solo")}>Solo · ₦3,000/month</button>
+      {import.meta.env.VITE_TEAM_BILLING==="true" && <button disabled={busy} className={button} onClick={()=>start("team")}>Team · ₦10,000/month</button>}
+    </div>}
+    {notice && <p role="alert">{notice}</p>}
+    {history.map(h=><p className="break-all text-sm" key={h.reference}>{new Date(h.paid_at).toLocaleDateString("en-GB")} · {h.product} · ₦{(h.amount/100).toLocaleString("en-NG")} · {h.reference}</p>)}
+  </section>;
+}

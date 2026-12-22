@@ -45,15 +45,6 @@ export const APPLIANCE_LIBRARY = [
   { name: "Washing Machine", power: 500, category: "Utilities" },
 ];
 
-export const CATEGORY_ICONS = {
-  Lighting: "💡",
-  Cooling: "❄️",
-  Kitchen: "🍳",
-  Entertainment: "📺",
-  Office: "💻",
-  Utilities: "🔧",
-};
-
 /* ─── Generator options ──────────────────────────────────────── */
 export const GEN_EFFICIENCY_OPTIONS = [
   { label: "Small gen (Tiger / Keke, 1–2kVA) — ~1.8 kWh/L", value: "1.8" },
@@ -72,10 +63,6 @@ export const EMPTY_APPLIANCE = {
   hours: "",
   units: "1",
 };
-
-/* ─── Shared input style ─────────────────────────────────────── */
-export const inp =
-  "w-full bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-800 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent transition";
 
 /* ─── Smart CAPEX suggestion ─────────────────────────────────── */
 export const suggestCapex = (annualKWh) => {
@@ -104,3 +91,57 @@ export const genHoursLabel = (genHrs, gridHrs) => {
       : " · No downtime — generator covers all non-NEPA hours";
   return `${genHrs}hrs generator per day${unpoweredNote}`;
 };
+
+const positive = (value) => Number.isFinite(Number(value)) && Number(value) > 0;
+
+export function applianceErrors(row) {
+  const errors = {};
+  if (!positive(row.power)) errors.power = "Enter watts above zero.";
+  if (!positive(row.hours) || row.hours > 24) errors.hours = "Enter more than 0 and up to 24 hours.";
+  if (!positive(row.units) || !Number.isSafeInteger(Number(row.units))) errors.units = "Enter a whole number above zero.";
+  return errors;
+}
+
+export function summarize(rows) {
+  const complete = rows.filter((row) => !Object.keys(applianceErrors(row)).length);
+  const daily = complete.reduce((sum, row) => sum + row.power * row.hours * row.units / 1000, 0);
+  return {
+    daily, annual: daily * 365,
+    units: complete.reduce((sum, row) => sum + Number(row.units), 0),
+    incomplete: rows.length - complete.length,
+    suggestion: suggestCapex(daily * 365),
+  };
+}
+
+export function settingsErrors(settings) {
+  const { grid, generator, gridHours, genHours, gridTariff, efficiency, fuelPrice, capex, lifespan } = settings;
+  const errors = {};
+  if (!grid && !generator) errors.sources = "Choose grid, generator or both.";
+  if (grid && !positive(gridTariff)) errors.gridTariff = "Enter a positive tariff.";
+  if (generator && !positive(fuelPrice)) errors.fuelPrice = "Enter a positive fuel price.";
+  if (generator && !positive(efficiency)) errors.efficiency = "Select a generator size.";
+  if (gridHours == null) errors.gridHours = "Select supply hours, including zero if there is no grid.";
+  if (generator && genHours == null) errors.genHours = "Select generator hours.";
+  if (generator && gridHours + genHours > 24) errors.genHours = "Combined supply exceeds 24 hours. Reduce grid or generator hours.";
+  if (!positive(capex)) errors.capex = "Enter a positive installed cost.";
+  if (!positive(lifespan) || !Number.isInteger(Number(lifespan))) errors.lifespan = "Enter whole years above zero.";
+  return errors;
+}
+
+export function assessmentPayload(customerId, rows, settings) {
+  return {
+    customerId,
+    appliances: rows.map(({ power, hours, units }) => ({
+      power: Number(power), hours: Number(hours), units: Number(units), days: 365,
+    })),
+    capex: Number(settings.capex),
+    lifespan: Number(settings.lifespan),
+    gridHours: settings.gridHours,
+    ...(settings.grid && { gridTariff: Number(settings.gridTariff) }),
+    ...(settings.generator && {
+      fuelPrice: Number(settings.fuelPrice),
+      efficiency: Number(settings.efficiency),
+      genHours: settings.genHours,
+    }),
+  };
+}

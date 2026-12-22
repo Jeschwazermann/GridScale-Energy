@@ -1,243 +1,144 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { BarChart3 } from "lucide-react";
-import InstallerLayout from "../../../layouts/installer";
+import { ArrowRight, Check, Sun } from "lucide-react";
 import { useAuth } from "../../../contexts/useAuth";
 import { runAssessment } from "../../../services/installerApi";
-import { EMPTY_APPLIANCE, suggestCapex } from "./assessmentHelpers";
+import { Button, Card, PageHeader } from "../../../components/installer/ui";
+import { formatEnergy, formatNaira } from "../../../utils/formatters";
+import { EMPTY_APPLIANCE, assessmentPayload, settingsErrors, summarize } from "./assessmentHelpers";
 import CustomerSelector from "./CustomerSelector";
 import ApplianceList from "./ApplianceList";
 import AssessmentSettings from "./AssessmentSettings";
+import AssessmentReview from "./AssessmentReview";
 
-/* ─── NewAssessment ──────────────────────────────────────────────
-   Coordinator: owns all form state, validation, and submission.
-   Rendering is fully delegated to the three child components.
-──────────────────────────────────────────────────────────────── */
+const steps = ["Customer", "Appliances", "Energy sources", "Review"];
+const titles = ["Choose a customer", "Appliance usage", "Energy sources and costs", "Review assessment"];
+
+function Summary({ customer, totals, settings }) {
+  return (
+    <Card className="min-w-0 self-start border-0 bg-(--forest) text-white xl:sticky xl:top-24">
+      <h2 className="flex items-center gap-2 font-semibold"><Sun className="text-(--solar)" size={19} />Energy summary</h2>
+      <p className="mt-2 truncate text-emerald-100">{customer?.name || "No customer selected"}</p>
+      <div aria-live="polite" className="mt-5 space-y-4">
+        <div>
+          <p className="text-xs text-emerald-100">Daily consumption</p>
+          <p className="ui-metric mt-1 wrap-anywhere">{formatEnergy(totals.daily)}</p>
+        </div>
+        <dl className="space-y-3 border-t border-white/20 pt-4">
+          {[
+            ["Annual use", formatEnergy(totals.annual)],
+            ["Appliance units", totals.units],
+            ["Estimated cost", formatNaira(totals.suggestion)],
+            ["Entered cost", formatNaira(settings.capex)],
+          ].map(([label, value]) => (
+            <div key={label} className="flex flex-wrap justify-between gap-2">
+              <dt className="text-emerald-100">{label}</dt><dd className="font-semibold wrap-anywhere">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <p className="mt-4 text-xs leading-relaxed text-emerald-100">
+        Based on 365 days of use, before system losses. {totals.incomplete > 0 && "Incomplete rows are excluded."}
+      </p>
+    </Card>
+  );
+}
+
 export default function NewAssessment() {
   const { profile } = useAuth();
   const navigate = useNavigate();
-  const { state: locationState } = useLocation();
-
-  /* ── Customer ── */
-  const [selectedCustomerId, setSelectedCustomerId] = useState(
-    locationState?.customerId ?? "",
-  );
-
-  /* ── Appliances ── */
-  const [appliances, setAppliances] = useState([{ ...EMPTY_APPLIANCE }]);
-
-  /* ── Source toggles ── */
-  const [includeGrid, setIncludeGrid] = useState(false);
-  const [includeGenerator, setIncludeGenerator] = useState(false);
-
-  /* ── Settings — seeded from profile on first load ── */
-  const hasInitialized = useRef(false);
-  const [settings, setSettings] = useState({
-    gridTariff: "",
-    fuelPrice: "",
-    efficiency: "",
-    capex: "",
-    lifespan: "",
-    gridHours: null,
-    genHours: null,
-  });
-
-  useEffect(() => {
-    if (!profile || hasInitialized.current) return;
-    setSettings((prev) => ({
-      ...prev,
-      gridTariff:
-        prev.gridTariff ||
-        (profile.default_grid_tariff != null
-          ? String(profile.default_grid_tariff)
-          : ""),
-      fuelPrice:
-        prev.fuelPrice ||
-        (profile.default_fuel_price != null
-          ? String(profile.default_fuel_price)
-          : ""),
-    }));
-    hasInitialized.current = true;
-  }, [profile]);
-
-  /* ── Submit state ── */
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-
-  /* ── CAPEX suggestion ── */
-  const capexSuggestion = useMemo(() => {
-    const annualKWh = appliances.reduce((sum, a) => {
-      const p = parseFloat(a.power) || 0;
-      const h = parseFloat(a.hours) || 0;
-      const u = parseFloat(a.units) || 1;
-      return sum + (p * h * 365 * u) / 1000;
-    }, 0);
-    return suggestCapex(annualKWh);
-  }, [appliances]);
-
-  /* ── Appliance handlers ── */
-  const handleApplianceChange = (index, e) => {
-    const { name, value } = e.target;
-    const numeric = ["power", "hours", "units"];
-    const sanitized =
-      numeric.includes(name) && parseFloat(value) < 0 ? "0" : value;
-    setAppliances((prev) =>
-      prev.map((item, i) =>
-        i === index ? { ...item, [name]: sanitized } : item,
-      ),
-    );
+  const { state } = useLocation();
+  const [step, setStep] = useState(0);
+  const [customer, setCustomer] = useState(null);
+  const [rows, setRows] = useState([{ ...EMPTY_APPLIANCE, id: 0 }]);
+  const nextId = useRef(1);
+  const heading = useRef(null);
+  const [values, setValues] = useState({});
+  const [attempted, setAttempted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const settings = {
+    grid: false, generator: false, gridHours: null, genHours: null,
+    gridTariff: String(profile?.default_grid_tariff ?? ""),
+    fuelPrice: String(profile?.default_fuel_price ?? ""),
+    efficiency: "", capex: "", lifespan: "", ...values,
   };
+  const totals = summarize(rows);
+  const valid = [Boolean(customer), !totals.incomplete, !Object.keys(settingsErrors(settings)).length];
+  const invalid = valid.indexOf(false);
+  const reachable = invalid === -1 ? 3 : invalid;
 
-  const addAppliance = () =>
-    setAppliances((prev) => [...prev, { ...EMPTY_APPLIANCE }]);
+  function go(index) {
+    if (busy || index > reachable) return;
+    setStep(index);
+    setAttempted(false);
+    setError("");
+    heading.current.focus();
+    heading.current.scrollIntoView?.({ block: "start" });
+  }
 
-  const removeAppliance = (index) =>
-    setAppliances((prev) => prev.filter((_, i) => i !== index));
-
-  /* ── Settings handlers ── */
-  const handleSettingsChange = (e) => {
-    const { name, value } = e.target;
-    setSettings((prev) => ({ ...prev, [name]: value }));
-  };
-
-  // For button-picker fields (gridHours, genHours) and the CAPEX suggestion button
-  const handleSettingSet = (key, value) => {
-    setSettings((prev) => ({ ...prev, [key]: value }));
-  };
-
-  /* ── Submit ── */
-  const handleSubmit = async () => {
-    setError(null);
-
-    if (!selectedCustomerId)
-      return setError("Select or create a customer first.");
-    if (!includeGrid && !includeGenerator)
-      return setError(
-        "Toggle on at least one comparison source — Grid or Generator.",
-      );
-    if (appliances.length === 0) return setError("Add at least one appliance.");
-
-    const incomplete = appliances.some((a) => !a.power || !a.hours || !a.units);
-    if (incomplete)
-      return setError(
-        "Complete all appliance fields — Power, Hrs used/Day, and Units.",
-      );
-
-    if (includeGrid && !settings.gridTariff)
-      return setError(
-        "Enter the grid tariff to include grid in the comparison.",
-      );
-    if (includeGenerator && (!settings.fuelPrice || !settings.efficiency))
-      return setError(
-        "Enter fuel price and generator size to include generator.",
-      );
-
-    if (settings.gridHours == null)
-      return setError(
-        "Select daily grid supply hours to split the load accurately.",
-      );
-
-    if (includeGenerator) {
-      if (settings.genHours == null)
-        return setError(
-          "Select how many hours the customer runs their generator daily.",
-        );
-      const combined = settings.gridHours + settings.genHours;
-      if (combined > 24)
-        return setError(
-          `Grid hours (${settings.gridHours}) + Generator hours (${settings.genHours}) = ${combined}hrs — exceeds 24. Please adjust.`,
-        );
+  async function advance() {
+    if (busy) return;
+    if (step < 3) {
+      if (!valid[step]) return setAttempted(true);
+      go(step + 1);
+      return;
     }
-
-    if (!settings.capex || !settings.lifespan)
-      return setError("Enter the solar system CAPEX and lifespan.");
-
-    setLoading(true);
+    if (invalid !== -1) return go(invalid);
+    setBusy(true);
+    setError("");
     try {
-      const payload = {
-        customerId: selectedCustomerId,
-        appliances: appliances.map((a) => ({
-          power: parseFloat(a.power),
-          hours: parseFloat(a.hours),
-          days: 365,
-          units: parseFloat(a.units),
-        })),
-        capex: parseFloat(settings.capex),
-        lifespan: parseFloat(settings.lifespan),
-        gridHours: parseFloat(settings.gridHours),
-        ...(includeGrid && { gridTariff: parseFloat(settings.gridTariff) }),
-        ...(includeGenerator && {
-          fuelPrice: parseFloat(settings.fuelPrice),
-          efficiency: parseFloat(settings.efficiency),
-          genHours: parseFloat(settings.genHours),
-        }),
-      };
-
-      await runAssessment(payload);
-      navigate(`/installer/customers/${selectedCustomerId}`);
+      await runAssessment(assessmentPayload(customer.id, rows, settings));
+      navigate(`/installer/customers/${customer.id}`);
     } catch (err) {
-      setError(
-        err.response?.data?.error ||
-          "Assessment failed. Please check your inputs.",
-      );
-    } finally {
-      setLoading(false);
+      setError(err.response?.data?.error || "Couldn’t run the assessment. Check your inputs and try again.");
+      setBusy(false);
     }
-  };
+  }
 
   return (
-    <InstallerLayout>
-      <div className="max-w-3xl mx-auto space-y-6">
-        {/* ── Header ── */}
-        <div>
-          <h1 className="font-display font-bold text-2xl text-gray-900">
-            New Assessment
-          </h1>
-          <p className="text-gray-400 text-sm mt-0.5">
-            Run an energy cost comparison for a customer.
-          </p>
-        </div>
-
-        <CustomerSelector
-          selectedId={selectedCustomerId}
-          onSelect={setSelectedCustomerId}
-        />
-
-        <ApplianceList
-          appliances={appliances}
-          onChange={handleApplianceChange}
-          onAdd={addAppliance}
-          onRemove={removeAppliance}
-        />
-
-        <AssessmentSettings
-          settings={settings}
-          onSettingsChange={handleSettingsChange}
-          onSettingSet={handleSettingSet}
-          includeGrid={includeGrid}
-          includeGenerator={includeGenerator}
-          onToggleGrid={() => setIncludeGrid((v) => !v)}
-          onToggleGenerator={() => setIncludeGenerator((v) => !v)}
-          capexSuggestion={capexSuggestion}
-        />
-
-        {/* ── Error ── */}
-        {error && (
-          <div className="bg-red-50 border border-red-100 rounded-xl px-5 py-4">
-            <p className="text-sm text-red-600 font-medium">{error}</p>
+    <div className="mx-auto max-w-6xl space-y-5">
+      <PageHeader title="New assessment" description="Compare current energy costs with solar." />
+      <ol aria-label="Assessment steps" className="grid grid-cols-4 gap-2">
+        {steps.map((label, index) => (
+          <li key={label}>
+            <button type="button" aria-current={step === index ? "step" : undefined}
+              disabled={busy || index > reachable} onClick={() => go(index)}
+              className="flex h-full w-full cursor-pointer flex-col items-center gap-2 border-b-2 border-gray-100 py-3 text-xs font-medium text-gray-500 disabled:cursor-default aria-[current=step]:border-teal-600 aria-[current=step]:text-teal-700 sm:flex-row">
+              <span className={`grid size-7 shrink-0 place-items-center rounded-full ${index === step ? "bg-teal-700 text-white" : index < reachable ? "bg-teal-50 text-teal-800" : "bg-gray-100"}`}>
+                {index < reachable && index !== step ? <Check size={15} /> : index + 1}
+              </span>
+              {label}
+            </button>
+          </li>
+        ))}
+      </ol>
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <Card className="min-w-0">
+          <h2 ref={heading} tabIndex={-1} className="ui-title mb-5 scroll-mt-28">{titles[step]}</h2>
+          <div hidden={step !== 0}>
+            <CustomerSelector initialId={state?.customerId} customer={customer} onSelect={setCustomer}
+              error={attempted && !customer} />
           </div>
-        )}
-
-        {/* ── Submit ── */}
-        <button
-          onClick={handleSubmit}
-          disabled={loading}
-          className="w-full bg-teal-600 hover:bg-teal-700 active:bg-teal-800 disabled:opacity-60 text-white font-bold font-display py-4 rounded-2xl transition-all duration-200 shadow-md hover:shadow-lg hover:shadow-teal-200 flex items-center justify-center gap-2 text-base"
-        >
-          <BarChart3 size={18} />
-          {loading ? "Running Assessment…" : "Run Assessment"}
-        </button>
+          {step === 1 && (
+            <ApplianceList rows={rows} attempted={attempted}
+              update={(id, fields) => setRows((prev) => prev.map((row) => row.id === id ? { ...row, ...fields } : row))}
+              add={() => setRows([...rows, { ...EMPTY_APPLIANCE, id: nextId.current++ }])}
+              remove={(id) => setRows(rows.filter((row) => row.id !== id))} />
+          )}
+          {step === 2 && <AssessmentSettings settings={settings} suggestion={totals.suggestion}
+            attempted={attempted} update={(key, value) => setValues((prev) => ({ ...prev, [key]: value }))} />}
+          {step === 3 && <AssessmentReview customer={customer} rows={rows} settings={settings} go={go} />}
+          {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-red-800">{error}</p>}
+          <div className="mt-6 flex flex-wrap justify-between gap-2 border-t border-gray-100 pt-5">
+            {step > 0 && <Button variant="secondary" disabled={busy} onClick={() => go(step - 1)}>Back</Button>}
+            <Button className="ml-auto" disabled={busy} onClick={advance}>
+              {step < 3 ? "Continue" : busy ? "Running…" : "Run assessment"}<ArrowRight size={16} />
+            </Button>
+          </div>
+        </Card>
+        <Summary customer={customer} totals={totals} settings={settings} />
       </div>
-    </InstallerLayout>
+    </div>
   );
 }

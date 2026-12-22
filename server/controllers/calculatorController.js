@@ -56,9 +56,8 @@ function sanitizeAppliance(raw, index) {
   return { appliance: out, errors };
 }
 
-export const calculate = async (req, res, next) => {
-  try {
-    const data = req.body;
+export function computeComparison(data) {
+    const next = error => { throw error; };
 
     /* ── Appliance presence check ────────────────────────────────── */
     if (!Array.isArray(data.appliances) || data.appliances.length === 0) {
@@ -207,7 +206,12 @@ export const calculate = async (req, res, next) => {
       energy,
     );
 
-    res.json({ energy, grid, generator, solar, comparison });
+    return { energy, grid, generator, solar, comparison };
+}
+
+export const calculate = async (req, res, next) => {
+  try {
+    res.json(computeComparison(req.body));
   } catch (err) {
     next(err);
   }

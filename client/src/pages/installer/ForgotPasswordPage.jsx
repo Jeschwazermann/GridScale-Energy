@@ -1,19 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { Button, Input, ErrorState } from "../../components/installer/ui";
 import { ArrowLeft } from "lucide-react";
 import { useAuth } from "../../contexts/useAuth";
 import AuthSplitLayout from "./AuthSplitLayout";
 
 const RESEND_SECONDS = 60; // matches Supabase's default per-email cooldown
-
-const labelClass =
-  "block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5";
-const inputClass =
-  "w-full border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-800 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent transition";
-const primaryBtnClass =
-  "w-full bg-teal-600 hover:bg-teal-700 active:bg-teal-800 disabled:opacity-60 text-white font-semibold font-display py-3.5 rounded-xl transition-all duration-150 flex items-center justify-center gap-2 shadow-sm hover:shadow-md";
-const secondaryBtnClass =
-  "w-full border border-gray-200 hover:bg-gray-50 disabled:opacity-60 disabled:hover:bg-transparent text-gray-700 font-semibold font-display py-3.5 rounded-xl transition-colors";
 
 export default function ForgotPasswordPage() {
   const { resetPassword } = useAuth();
@@ -64,14 +56,7 @@ export default function ForgotPasswordPage() {
     sendLink();
   };
 
-  const errorBox = error && (
-    <div
-      role="alert"
-      className="bg-red-50 border border-red-100 rounded-xl px-4 py-3"
-    >
-      <p className="text-sm text-red-600">{error}</p>
-    </div>
-  );
+  const errorBox = error && <ErrorState>{error}</ErrorState>;
 
   const backToSignIn = (
     <p className="text-center text-sm mt-8">
@@ -93,7 +78,7 @@ export default function ForgotPasswordPage() {
           <h1
             ref={sentHeadingRef}
             tabIndex={-1}
-            className="font-display font-bold text-3xl text-gray-900 mb-2 focus:outline-none"
+            className="mb-2"
           >
             Check your email
           </h1>
@@ -102,7 +87,7 @@ export default function ForgotPasswordPage() {
             <span className="font-semibold text-gray-700 break-all">
               {email.trim()}
             </span>
-            , a reset link is on its way. The link expires in 1 hour. If it
+            , a reset link is on its way. If it
             doesn't arrive, check your spam folder.
           </p>
         </div>
@@ -110,18 +95,17 @@ export default function ForgotPasswordPage() {
         <div className="space-y-3">
           {errorBox}
 
-          <button
-            type="button"
+          <Button variant="secondary"
             onClick={sendLink}
             disabled={loading || cooldown > 0}
-            className={secondaryBtnClass}
+            className="w-full"
           >
             {loading
               ? "Sending…"
               : cooldown > 0
                 ? `Resend link in ${cooldown}s`
                 : "Resend link"}
-          </button>
+          </Button>
 
           <button
             type="button"
@@ -144,7 +128,7 @@ export default function ForgotPasswordPage() {
   return (
     <AuthSplitLayout>
       <div className="mb-8">
-        <h1 className="font-display font-bold text-3xl text-gray-900 mb-2">
+        <h1 className="mb-2">
           Reset your password
         </h1>
         <p className="text-gray-500 text-sm">
@@ -153,38 +137,13 @@ export default function ForgotPasswordPage() {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-5">
-        <div>
-          <label htmlFor="reset-email" className={labelClass}>
-            Email address
-          </label>
-          <input
-            id="reset-email"
-            type="email"
-            name="email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@company.com"
-            required
-            autoFocus
-            className={inputClass}
-          />
-        </div>
-
+        <Input label="Email address" type="email" name="email" autoComplete="email"
+          value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" required autoFocus />
         {errorBox}
-
-        <button type="submit" disabled={loading} className={primaryBtnClass}>
-          {loading ? (
-            <>
-              <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-              Sending…
-            </>
-          ) : (
-            "Send reset link"
-          )}
-        </button>
+        <Button type="submit" className="w-full" disabled={loading}>
+          {loading ? "Sending…" : "Send reset link"}
+        </Button>
       </form>
-
       {backToSignIn}
     </AuthSplitLayout>
   );

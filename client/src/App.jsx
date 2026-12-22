@@ -1,26 +1,30 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Routes, Route, useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "./lib/supabase";
 import { AuthProvider } from "./contexts/AuthContext.jsx";
-import AuthConfirmPage from "./pages/installer/AuthConfirmPage.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
+import InstallerLayout from "./layouts/installer";
 import ErrorBoundary from "./components/ErrorBoundary";
 
-import LandingPage from "./pages/LandingPage";
-import CalculatorPage from "./pages/CalculatorPage";
-import ResultsPage from "./pages/ResultsPage";
+const BillingPage = lazy(() => import("./pages/Billing"));
+const ProposalPage = lazy(() => import("./pages/ProposalPage"));
+const LandingPage = lazy(() => import("./pages/LandingPage"));
+const CalculatorPage = lazy(() => import("./pages/CalculatorPage"));
+const ResultsPage = lazy(() => import("./pages/ResultsPage"));
 
-import LoginPage from "./pages/installer/LoginPage";
-import SignupPage from "./pages/installer/SignupPage";
-import ForgotPasswordPage from "./pages/installer/ForgotPasswordPage";
-import ResetPasswordPage from "./pages/installer/ResetPasswordPage";
-import DashboardHome from "./pages/installer/DashboardHome";
-import CustomerList from "./pages/installer/CustomerList";
-import CustomerDetail from "./pages/installer/CustomerDetail";
-import QuotationBuilderPage from "./pages/installer/QuotationBuilderPage";
-import NewAssessment from "./pages/installer/new-assessment/NewAssessment";
-import LeadsPage from "./pages/installer/LeadsPage";
-import SettingsPage from "./pages/installer/SettingsPage";
+const AuthConfirmPage = lazy(() => import("./pages/installer/AuthConfirmPage.jsx"));
+const LoginPage = lazy(() => import("./pages/installer/LoginPage"));
+const SignupPage = lazy(() => import("./pages/installer/SignupPage"));
+const ForgotPasswordPage = lazy(() => import("./pages/installer/ForgotPasswordPage"));
+const ResetPasswordPage = lazy(() => import("./pages/installer/ResetPasswordPage"));
+const Engineering = lazy(() => import("./pages/installer/Engineering"));
+const DashboardHome = lazy(() => import("./pages/installer/DashboardHome"));
+const CustomerList = lazy(() => import("./pages/installer/CustomerList"));
+const CustomerDetail = lazy(() => import("./pages/installer/CustomerDetail"));
+const QuotationBuilderPage = lazy(() => import("./pages/installer/QuotationBuilderPage"));
+const NewAssessment = lazy(() => import("./pages/installer/new-assessment/NewAssessment"));
+const LeadsPage = lazy(() => import("./pages/installer/LeadsPage"));
+const SettingsPage = lazy(() => import("./pages/installer/SettingsPage"));
 
 /* Handles Supabase auth redirect errors (e.g. expired confirmation link)
    that come back as URL hash params like #error=access_denied&error_code=otp_expired */
@@ -77,95 +81,48 @@ export default function App() {
   return (
     <AuthProvider>
       <AuthRedirectHandler />
-      <Routes>
-        {/* ── Consumer ── */}
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/calculator" element={<CalculatorPage />} />
-        <Route path="/calculator/results" element={<ResultsPage />} />
-        {/* ── Installer auth ── */}
-        <Route path="/installer/login" element={<LoginPage />} />
-        <Route path="/installer/signup" element={<SignupPage />} />
-        <Route path="/auth/confirm" element={<AuthConfirmPage />} />
-        <Route
-          path="/installer/forgot-password"
-          element={<ForgotPasswordPage />}
-        />
-        <Route
-          path="/installer/reset-password"
-          element={<ResetPasswordPage />}
-        />
-        {/* ── Installer app (protected + error boundary) ── */}
-        <Route
-          path="/installer/dashboard"
-          element={
-            <ProtectedRoute>
-              <ErrorBoundary>
-                <DashboardHome />
-              </ErrorBoundary>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/installer/customers"
-          element={
-            <ProtectedRoute>
-              <ErrorBoundary>
-                <CustomerList />
-              </ErrorBoundary>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/installer/customers/:id"
-          element={
-            <ProtectedRoute>
-              <ErrorBoundary>
-                <CustomerDetail />
-              </ErrorBoundary>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/installer/customers/:id/quotation-builder"
-          element={
-            <ProtectedRoute>
-              <ErrorBoundary>
-                <QuotationBuilderPage />
-              </ErrorBoundary>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/installer/new-assessment"
-          element={
-            <ProtectedRoute>
-              <ErrorBoundary>
-                <NewAssessment />
-              </ErrorBoundary>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/installer/leads"
-          element={
-            <ProtectedRoute>
-              <ErrorBoundary>
-                <LeadsPage />
-              </ErrorBoundary>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/installer/settings"
-          element={
-            <ProtectedRoute>
-              <ErrorBoundary>
-                <SettingsPage />
-              </ErrorBoundary>
-            </ProtectedRoute>
-          }
-        />
-      </Routes>
+      <Suspense fallback={<p role="status" className="p-6">Loading page…</p>}>
+        <Routes>
+          {/* ── Consumer ── */}
+          <Route path="/reports" element={<BillingPage />} />
+          <Route path="/payment-result" element={<BillingPage />} />
+          <Route path="/proposal" element={<ProposalPage />} />
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/calculator" element={<CalculatorPage />} />
+          <Route path="/calculator/results" element={<ResultsPage />} />
+          {/* ── Installer auth ── */}
+          <Route path="/installer/login" element={<LoginPage />} />
+          <Route path="/installer/signup" element={<SignupPage />} />
+          <Route path="/auth/confirm" element={<AuthConfirmPage />} />
+          <Route
+            path="/installer/forgot-password"
+            element={<ForgotPasswordPage />}
+          />
+          <Route
+            path="/installer/reset-password"
+            element={<ResetPasswordPage />}
+          />
+          {/* ── Installer app (protected + error boundary) ── */}
+          <Route
+            element={
+              <ProtectedRoute>
+                <ErrorBoundary>
+                  <InstallerLayout />
+                </ErrorBoundary>
+              </ProtectedRoute>
+            }
+          >
+            <Route path="/installer/dashboard" element={<DashboardHome />} />
+            <Route path="/installer/engineering" element={<Engineering />} />
+            <Route path="/installer/customers" element={<CustomerList />} />
+            <Route path="/installer/customers/:id" element={<CustomerDetail />} />
+            <Route path="/installer/customers/:id/quotation-builder" element={<QuotationBuilderPage />} />
+            <Route path="/installer/new-assessment" element={<NewAssessment />} />
+            <Route path="/installer/leads" element={<LeadsPage />} />
+            <Route path="/installer/settings" element={<SettingsPage />} />
+          </Route>
+        </Routes>
+      </Suspense>
     </AuthProvider>
   );
 }

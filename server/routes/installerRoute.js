@@ -1,3 +1,5 @@
+import { workspaceStatus } from "../services/workspace.js";
+import { supabaseForUser } from "../lib/supabase.js";
 import { Router } from "express";
 import { requireAuth } from "../middleware/authMiddleware.js";
 
@@ -33,6 +35,20 @@ const router = Router();
 
 /* All installer routes require authentication */
 router.use(requireAuth);
+
+async function readWorkspace(req) {
+  const {data,error} = await supabaseForUser(req.token).from("gs_workspaces")
+    .select("*").eq("id",req.user.id).single();
+  if (error) throw error;
+  return workspaceStatus(data);
+}
+router.get("/workspace", async (req,res) => res.json(await readWorkspace(req)));
+router.use("/leads", async (req,res,next) => {
+  if (process.env.ENFORCE_MARKETPLACE_ACCESS !== "true") return next();
+  if (!(await readWorkspace(req)).canClaim)
+    return res.status(403).json({message:"An approved, active paid workspace is required."});
+  next();
+});
 
 /* ── Customers ── */
 router.get("/customers", getCustomers);

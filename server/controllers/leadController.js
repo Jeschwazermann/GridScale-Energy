@@ -1,3 +1,4 @@
+import { leadPreview } from "../services/workspace.js";
 import { supabaseAdmin, supabaseForUser } from "../lib/supabase.js";
 import { AppError } from "../utils/AppError.js";
 
@@ -57,7 +58,7 @@ export const getLeads = async (req, res, next) => {
       .order("created_at", { ascending: false });
 
     if (error) throw error;
-    res.json(data);
+    res.json(data.map(leadPreview));
   } catch (err) {
     next(err);
   }

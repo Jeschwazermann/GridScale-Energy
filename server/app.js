@@ -1,3 +1,7 @@
+import billing from "./routes/billing.js";
+import proposals from "./routes/proposals.js";
+import catalogueRoutes from "./routes/catalogue.js";
+import engineering from "./routes/engineering.js";
 import express from "express";
 import cors from "cors";
 import morgan from "morgan";
@@ -34,14 +38,20 @@ app.use(
   }),
 );
 
-app.use(express.json({ limit: "5mb" }));
+app.use(express.json({ limit: "5mb", verify(req,res,buffer) {
+  if (req.path === "/api/billing/webhook") req.rawBody = buffer;
+}}));
 app.use(
   morgan("short", {
     stream: { write: (message) => logger.info(message.trim()) },
   }),
 );
 
+app.use("/api/billing", billing);
 app.use("/api", calculatorRoutes);
+app.use("/api/engineering", engineering);
+app.use("/api/catalogue", catalogueRoutes);
+app.use("/api/proposals", proposals);
 app.use("/api/installer", installerRoutes);
 app.use("/api/leads", leadRoutes);
 app.use("/api/profiles", profileRoutes);

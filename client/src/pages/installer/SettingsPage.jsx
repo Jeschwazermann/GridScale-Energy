@@ -1,358 +1,165 @@
-import { useState, useRef, useEffect } from "react";
-import {
-  User,
-  Building,
-  Phone,
-  MapPin,
-  Zap,
-  Fuel,
-  Camera,
-  CheckCircle,
-  AlertCircle,
-  Loader,
-  Mail,
-} from "lucide-react";
-import InstallerLayout from "../../layouts/installer";
+import { Plans } from "../Billing";
+import { useEffect, useRef, useState } from "react";
+import { Building2, Save, Upload, Zap } from "lucide-react";
 import { useAuth } from "../../contexts/useAuth";
-import { updateProfile, uploadLogo } from "../../services/installerApi";
+import { fetchWorkspace, updateProfile, uploadLogo } from "../../services/installerApi";
+import { Button, Card, ErrorState, Input, PageHeader } from "../../components/installer/ui";
 
-/* ─── Shared input style ─────────────────────────────────────── */
-const inp =
-  "w-full bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-800 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent transition";
+const formats = ["image/jpeg", "image/png", "image/webp", "image/svg+xml"];
 
-/* ─── Section card ───────────────────────────────────────────── */
-const Section = ({ title, subtitle, children }) => (
-  <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-    <div className="px-6 py-5 border-b border-gray-50">
-      <h2 className="font-display font-bold text-gray-900">{title}</h2>
-      {subtitle && <p className="text-xs text-gray-400 mt-0.5">{subtitle}</p>}
-    </div>
-    <div className="px-6 py-6">{children}</div>
-  </div>
-);
+function LogoEditor({ logo, refreshProfile }) {
+  const input = useRef(null);
+  const [preview, setPreview] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
-/* ─── Field ──────────────────────────────────────────────────── */
-const Field = ({ label, hint, icon: Icon, children }) => (
-  <div>
-    <label className="flex text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5 items-center gap-1.5">
-      {Icon && <Icon size={11} className="text-gray-400" />}
-      {label}
-    </label>
-    {children}
-    {hint && <p className="text-xs text-gray-400 mt-1">{hint}</p>}
-  </div>
-);
+  async function changeLogo(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!formats.includes(file.type)) return setError("Choose a JPG, PNG, WebP or SVG file.");
+    if (file.size > 2 * 1024 * 1024) return setError("Choose a logo no larger than 2 MB.");
+    setBusy(true);
+    setError("");
+    try {
+      const base64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(",")[1]);
+        reader.onerror = reader.onabort = reject;
+        reader.readAsDataURL(file);
+      });
+      const { data } = await uploadLogo({ base64, mimeType: file.type });
+      const url = new URL(data.logoUrl);
+      url.searchParams.set("v", Date.now());
+      setPreview(url.href);
+      await refreshProfile();
+    } catch {
+      setError("Couldn’t confirm the logo update. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
-/* ─── SettingsPage ───────────────────────────────────────────── */
-export default function SettingsPage() {
-  const { profile, user, refreshProfile } = useAuth();
+  return (
+    <Card className="space-y-4">
+      <h2 className="ui-title">Company logo</h2>
+      <div className="grid h-36 place-items-center rounded-xl border border-dashed border-gray-300 bg-gray-50 p-4">
+        {preview || logo ? <img className="max-h-24 max-w-full object-contain" src={preview || logo} alt="Company logo" />
+          : <Building2 className="text-gray-500" size={38} />}
+      </div>
+      <p className="text-sm text-gray-500">Used on quotation PDFs. Uploading a new logo replaces the current one immediately.</p>
+      <input ref={input} type="file" className="hidden" aria-label="Company logo file" accept={formats.join(",")} onChange={changeLogo} />
+      <Button variant="secondary" className="w-full" disabled={busy} onClick={() => input.current.click()}>
+        <Upload size={16} />{busy ? "Uploading…" : "Upload logo"}
+      </Button>
+      <p className="ui-caption">JPG, PNG, WebP or SVG · Up to 2 MB</p>
+      {error ? <ErrorState>{error}</ErrorState> : preview && !busy && <p role="status" className="text-teal-700">Logo updated</p>}
+    </Card>
+  );
+}
 
-  const [form, setForm] = useState({
-    companyName: "",
-    contactName: "",
-    phone: "",
-    address: "",
-    defaultGridTariff: "",
-    defaultFuelPrice: "",
-  });
-
+function ProfileEditor({ user, profile, refreshProfile }) {
+  const [form, setForm] = useState(() => ({
+    companyName: profile.company_name ?? "",
+    contactName: profile.contact_name ?? "",
+    address: profile.address ?? "",
+    phone: profile.phone ?? "",
+    defaultGridTariff: profile.default_grid_tariff ?? "",
+    defaultFuelPrice: profile.default_fuel_price ?? "",
+  }));
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [saveError, setSaveError] = useState(null);
-  const [logoUploading, setLogoUploading] = useState(false);
-  const [logoUrl, setLogoUrl] = useState(null);
-  const [logoError, setLogoError] = useState(null);
-  const fileInputRef = useRef(null);
+  const [status, setStatus] = useState("");
 
-  // Tracks which profile.id we've already pre-filled the form from, so a
-  // same-profile refetch (e.g. after Save) doesn't re-trigger setForm and
-  // clobber edits the person has made since the last fetch resolved.
-  const prefilledProfileIdRef = useRef(null);
+  function field(name) {
+    return { name, value: form[name], onChange: (event) => {
+      setForm({ ...form, [name]: event.target.value });
+      setStatus("");
+    } };
+  }
 
-  /* Pre-fill from profile — once per actual profile identity, not on every
-     object reference change. */
-  useEffect(() => {
-    if (!profile) return;
-    if (prefilledProfileIdRef.current === profile.id) return;
-    prefilledProfileIdRef.current = profile.id;
-
-    setForm({
-      companyName: profile.company_name ?? "",
-      contactName: profile.contact_name ?? "",
-      phone: profile.phone ?? "",
-      address: profile.address ?? "",
-      defaultGridTariff: profile.default_grid_tariff ?? "",
-      defaultFuelPrice: profile.default_fuel_price ?? "",
-    });
-    setLogoUrl(profile.logo_url ?? null);
-  }, [profile]);
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
-  };
-
-  /* ── Save profile ── */
-  const handleSave = async () => {
+  async function save(event) {
+    event.preventDefault();
+    if (saving) return;
     setSaving(true);
-    setSaveError(null);
-    setSaved(false);
+    setStatus("");
     try {
       await updateProfile({
-        companyName: form.companyName || null,
-        contactName: form.contactName || null,
-        phone: form.phone || null,
-        address: form.address || null,
-        defaultGridTariff: form.defaultGridTariff
-          ? parseFloat(form.defaultGridTariff)
-          : null,
-        defaultFuelPrice: form.defaultFuelPrice
-          ? parseFloat(form.defaultFuelPrice)
-          : null,
+        companyName: form.companyName.trim() || null,
+        contactName: form.contactName.trim() || null,
+        phone: form.phone.trim() || null,
+        address: form.address.trim() || null,
+        defaultGridTariff: form.defaultGridTariff === "" ? null : Number(form.defaultGridTariff),
+        defaultFuelPrice: form.defaultFuelPrice === "" ? null : Number(form.defaultFuelPrice),
       });
       await refreshProfile();
-      setSaved(true);
-      setTimeout(() => setSaved(false), 3000);
-    } catch (err) {
-      setSaveError(err.response?.data?.error || "Failed to save settings.");
+      setStatus("saved");
+    } catch {
+      setStatus("failed");
     } finally {
       setSaving(false);
     }
-  };
-
-  /* ── Logo upload ── */
-  const handleLogoChange = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const allowedTypes = [
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-      "image/svg+xml",
-    ];
-    if (!allowedTypes.includes(file.type)) {
-      setLogoError("Please upload a JPG, PNG, WebP, or SVG file.");
-      return;
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      setLogoError("Logo must be under 2MB.");
-      return;
-    }
-
-    setLogoUploading(true);
-    setLogoError(null);
-
-    try {
-      const reader = new FileReader();
-      reader.onload = async (event) => {
-        const base64 = event.target.result.split(",")[1];
-        const { data } = await uploadLogo({ base64, mimeType: file.type });
-        setLogoUrl(data.logoUrl);
-        setLogoUploading(false);
-      };
-      reader.readAsDataURL(file);
-    } catch (err) {
-      setLogoError(err.response?.data?.error || "Logo upload failed.");
-      setLogoUploading(false);
-    }
-  };
+  }
 
   return (
-    <InstallerLayout>
-      <div className="max-w-2xl mx-auto space-y-6">
-        {/* ── Page header ── */}
-        <div>
-          <h1 className="font-display font-bold text-2xl text-gray-900">
-            Settings
-          </h1>
-          <p className="text-gray-400 text-sm mt-0.5">
-            Manage your company profile, branding, and default inputs.
-          </p>
-        </div>
-
-        {/* ── Logo ── */}
-        <Section
-          title="Company Logo"
-          subtitle="Used on professional quotations and proposals"
-        >
-          <div className="flex items-center gap-6">
-            {/* Logo preview */}
-            <div className="w-20 h-20 rounded-2xl border-2 border-dashed border-gray-200 flex items-center justify-center bg-gray-50 shrink-0 overflow-hidden">
-              {logoUrl ? (
-                <img
-                  src={logoUrl}
-                  alt="Company logo"
-                  className="w-full h-full object-contain p-1"
-                />
-              ) : (
-                <Building size={28} className="text-gray-200" />
-              )}
+    <div className="grid items-start gap-5 xl:grid-cols-[1fr_19rem]">
+      <form onSubmit={save} className="min-w-0">
+        <fieldset disabled={saving} className="min-w-0 space-y-5">
+          <Card className="space-y-5">
+            <h2 className="ui-title flex items-center gap-2"><Building2 size={19} className="text-teal-700" />Business profile</h2>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Input label="Company name" autoComplete="organization" {...field("companyName")} />
+              <Input label="Contact name" autoComplete="name" {...field("contactName")} />
+              <Input label="Phone number" type="tel" autoComplete="tel" {...field("phone")} />
+              <Input label="Account email" type="email" value={user.email ?? ""} readOnly className="bg-gray-50" />
             </div>
-
-            <div className="space-y-2">
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                disabled={logoUploading}
-                className="inline-flex items-center gap-2 border border-gray-200 hover:border-teal-300 text-gray-600 hover:text-teal-700 text-sm font-semibold px-4 py-2 rounded-xl transition-all"
-              >
-                {logoUploading ? (
-                  <>
-                    <Loader size={14} className="animate-spin" /> Uploading…
-                  </>
-                ) : (
-                  <>
-                    <Camera size={14} />{" "}
-                    {logoUrl ? "Change Logo" : "Upload Logo"}
-                  </>
-                )}
-              </button>
-              <p className="text-xs text-gray-400">
-                JPG, PNG, WebP or SVG · Max 2MB
-              </p>
-              {logoError && <p className="text-xs text-red-500">{logoError}</p>}
-              {logoUrl && !logoUploading && (
-                <p className="text-xs text-teal-600 flex items-center gap-1">
-                  <CheckCircle size={11} /> Logo uploaded
-                </p>
-              )}
+            <Input label="Business address" autoComplete="street-address" {...field("address")} />
+          </Card>
+          <Card className="space-y-4">
+            <h2 className="ui-title flex items-center gap-2"><Zap size={19} className="text-teal-700" />Assessment defaults</h2>
+            <p className="text-gray-500">New assessments start with these prices. You can adjust them for each customer.</p>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Input label="Grid tariff (₦/kWh)" type="number" min="0" step="any" {...field("defaultGridTariff")} />
+              <Input label="Fuel price (₦/litre)" type="number" min="0" step="any" {...field("defaultFuelPrice")} />
             </div>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/svg+xml"
-              onChange={handleLogoChange}
-              className="hidden"
-            />
+          </Card>
+          {status === "failed" && <ErrorState>Couldn’t confirm the changes. Please retry.</ErrorState>}
+          <div className="flex flex-wrap items-center justify-end gap-4">
+            {status === "saved" && <p role="status" className="text-teal-700">Settings saved</p>}
+            <Button type="submit" disabled={saving}><Save size={16} />{saving ? "Saving…" : "Save changes"}</Button>
           </div>
-        </Section>
+        </fieldset>
+      </form>
+      <LogoEditor logo={profile.logo_url} refreshProfile={refreshProfile} />
+    </div>
+  );
+}
 
-        {/* ── Company Profile ── */}
-        <Section
-          title="Company Profile"
-          subtitle="This appears on your quotations and proposals"
-        >
-          <div className="space-y-4">
-            <div className="grid md:grid-cols-2 gap-4">
-              <Field label="Company Name" icon={Building}>
-                <input
-                  type="text"
-                  name="companyName"
-                  placeholder="e.g. SunPower Nigeria Ltd"
-                  value={form.companyName}
-                  onChange={handleChange}
-                  className={inp}
-                />
-              </Field>
-              <Field label="Your Name" icon={User}>
-                <input
-                  type="text"
-                  name="contactName"
-                  placeholder="e.g. Emeka Okonkwo"
-                  value={form.contactName}
-                  onChange={handleChange}
-                  className={inp}
-                />
-              </Field>
-            </div>
-            <div className="grid md:grid-cols-2 gap-4">
-              <Field label="Phone" icon={Phone}>
-                <input
-                  type="tel"
-                  name="phone"
-                  placeholder="e.g. 08012345678"
-                  value={form.phone}
-                  onChange={handleChange}
-                  className={inp}
-                />
-              </Field>
-              <Field label="Email" icon={Mail}>
-                <input
-                  type="email"
-                  value={user?.email ?? ""}
-                  disabled
-                  className={`${inp} bg-gray-50 text-gray-400 cursor-not-allowed`}
-                />
-              </Field>
-            </div>
-            <Field label="Business Address" icon={MapPin}>
-              <input
-                type="text"
-                name="address"
-                placeholder="e.g. 12 Adeola Odeku Street, Victoria Island, Lagos"
-                value={form.address}
-                onChange={handleChange}
-                className={inp}
-              />
-            </Field>
-          </div>
-        </Section>
+function WorkspaceStatus() {
+  const [workspace, setWorkspace] = useState(null);
+  useEffect(() => {
+    fetchWorkspace().then(({data}) => setWorkspace(data)).catch(() => setWorkspace(false));
+  }, []);
+  if (!workspace) return <p>{workspace === false ? "Workspace details unavailable" : "Loading workspace…"}</p>;
+  return <><Card className="space-y-2">
+    <h2 className="ui-title capitalize">{workspace.plan} · {workspace.seats} {workspace.seats === 1 ? "user" : "users"}</h2>
+    {workspace.expires && <p>Access through {new Date(workspace.expires).toLocaleString("en-GB")}</p>}
+    <p>Verification · {workspace.verification.replaceAll("_", " ")}</p>
+    <p>{workspace.canClaim ? "Eligible for marketplace leads" : "Marketplace eligibility requires approval and a paid plan."}</p>
+    <p className="ui-caption">Solo ₦3,000/month · Team ₦10,000/month for three users</p>
+  </Card>
+    {import.meta.env.VITE_BILLING_ENABLED==="true" && <Plans active={["solo","team"].includes(workspace.plan)}/>}
+  </>;
+}
 
-        {/* ── Default Inputs ── */}
-        <Section
-          title="Default Energy Inputs"
-          subtitle="Pre-fills the calculator when running assessments — save time on common inputs"
-        >
-          <div className="grid md:grid-cols-2 gap-4">
-            <Field
-              label="Default Grid Tariff (₦/kWh)"
-              icon={Zap}
-              hint="Your area's typical NERC tariff. Pre-fills the Grid section."
-            >
-              <input
-                type="number"
-                name="defaultGridTariff"
-                placeholder="e.g. 68"
-                value={form.defaultGridTariff}
-                onChange={handleChange}
-                className={inp}
-              />
-            </Field>
-            <Field
-              label="Default Fuel Price (₦/litre)"
-              icon={Fuel}
-              hint="Current fuel price in your area. Pre-fills the Generator section."
-            >
-              <input
-                type="number"
-                name="defaultFuelPrice"
-                placeholder="e.g. 1200"
-                value={form.defaultFuelPrice}
-                onChange={handleChange}
-                className={inp}
-              />
-            </Field>
-          </div>
-        </Section>
-
-        {/* ── Save error ── */}
-        {saveError && (
-          <div className="bg-red-50 border border-red-100 rounded-xl px-5 py-4 flex items-center gap-3">
-            <AlertCircle size={16} className="text-red-500 shrink-0" />
-            <p className="text-sm text-red-600">{saveError}</p>
-          </div>
-        )}
-
-        {/* ── Save button ── */}
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          className="w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-bold font-display py-4 rounded-2xl transition-all duration-200 shadow-md hover:shadow-lg hover:shadow-teal-200 flex items-center justify-center gap-2 text-base"
-        >
-          {saving ? (
-            <>
-              <Loader size={17} className="animate-spin" /> Saving…
-            </>
-          ) : saved ? (
-            <>
-              <CheckCircle size={17} /> Saved
-            </>
-          ) : (
-            "Save Changes"
-          )}
-        </button>
-      </div>
-    </InstallerLayout>
+export default function SettingsPage() {
+  const { user, profile, refreshProfile } = useAuth();
+  return (
+    <div className="mx-auto max-w-6xl space-y-5">
+      <PageHeader title="Settings" description="Manage your company details, quotation branding and assessment prices." />
+      {(import.meta.env.VITE_WORKSPACE_STATUS === "true" || import.meta.env.VITE_BILLING_ENABLED === "true") && <WorkspaceStatus key={user.id} />}
+      {profile?.id === user.id
+        ? <ProfileEditor key={user.id} user={user} profile={profile} refreshProfile={refreshProfile} />
+        : <ErrorState onRetry={refreshProfile}>Your installer profile is unavailable.</ErrorState>}
+    </div>
   );
 }

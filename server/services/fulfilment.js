@@ -1,0 +1,59 @@
+import {supabaseAdmin as db} from "../lib/supabase.js";
+import {makeReport} from "./report.js";
+import {paystack,planCode,verifyCharge} from "./payments.js";
+import {AppError} from "../utils/AppError.js";
+
+export async function read(query) {
+  const {data,error}=await query;
+  if(error) throw error;
+  return data;
+}
+export const orders=()=>db.from("gs_orders");
+export async function mail(to,subject,text,key,attachments) {
+  const result=await fetch("https://api.resend.com/emails",{
+    method:"POST",signal:AbortSignal.timeout(15000),
+    headers:{Authorization:"Bearer "+process.env.RESEND_API_KEY,"Content-Type":"application/json","Idempotency-Key":key},
+    body:JSON.stringify({from:process.env.REPORT_FROM,to:[to],subject,text,attachments})
+  });
+  if(!result.ok) throw new AppError("Email delivery unavailable.",503);
+}
+export const bucket=()=>db.storage.from("energy-reports");
+export async function settle(reference,renewal=false) {
+  if(typeof reference!=="string" || !/^[a-zA-Z0-9.=_-]{5,150}$/.test(reference))
+    throw new AppError("Invalid payment reference.",400);
+  let order=await read(orders().select("*").eq("reference",reference).maybeSingle());
+  if(!order && !renewal) throw new AppError("Unknown order.",404);
+  if(order?.paid_at) return order.product;
+  const tx=await paystack("transaction/verify/"+encodeURIComponent(reference));
+  if(!order && planCode(tx) && tx.customer?.customer_code) {
+    order=await read(orders().select("*").eq("plan_code",planCode(tx))
+      .eq("customer_code",tx.customer.customer_code).not("paid_at","is",null)
+      .order("paid_at",{ascending:false}).limit(1).maybeSingle());
+  }
+  verifyCharge(order,tx,reference);
+  await read(db.rpc("gs_settle",{p_order:order.reference,p_reference:reference,
+    p_amount:tx.amount,p_paid:tx.paid_at,p_customer:tx.customer.customer_code}));
+  return order.product;
+}
+
+export async function deliverNext() {
+  const now=new Date().toISOString();
+  const pending=q=>q.eq("product","report").not("paid_at","is",null).is("delivered_at",null).lte("retry_at",now);
+  const first=await read(pending(orders().select("reference")).order("retry_at").limit(1).maybeSingle());
+  if(!first) return;
+  const row=await read(pending(orders().update({retry_at:new Date(Date.now()+300000).toISOString()}))
+    .eq("reference",first.reference).select().maybeSingle());
+  if(!row) return;
+  const path=row.consumer_id+"/"+row.reference+".pdf";
+  let pdf;
+  if(row.pdf_path) pdf=Buffer.from(await (await read(bucket().download(path))).arrayBuffer());
+  else {
+    pdf=await makeReport(row.snapshot);
+    await read(bucket().upload(path,pdf,{contentType:"application/pdf",upsert:true}));
+    await read(orders().update({pdf_path:path}).eq("reference",row.reference));
+  }
+  await mail(row.email,"Your GridScale Africa energy report",
+    "Your technical assessment is attached. Retrieve another copy at "+process.env.CLIENT_URL+"/reports",
+    "report-"+row.reference,[{filename:"GridScale-energy.pdf",content:pdf.toString("base64")}]);
+  await read(orders().update({delivered_at:new Date().toISOString()}).eq("reference",row.reference));
+}
