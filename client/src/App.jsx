@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Routes, Route, useNavigate, useLocation } from "react-router-dom";
+import { supabase } from "./lib/supabase";
 import { AuthProvider } from "./contexts/AuthContext.jsx";
 import AuthConfirmPage from "./pages/installer/AuthConfirmPage.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
@@ -56,6 +57,19 @@ function AuthRedirectHandler() {
     }
   }, [navigate]);
 
+  useEffect(() => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY" && session) {
+        navigate("/installer/reset-password", {
+          replace: true,
+        });
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, [navigate]);
   return null;
 }
 

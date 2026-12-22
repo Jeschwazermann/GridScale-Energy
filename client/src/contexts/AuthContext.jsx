@@ -305,6 +305,11 @@ export function AuthProvider({ children }) {
         return;
       }
 
+      if (event === "PASSWORD_RECOVERY") {
+        handleSession(session, false);
+        setLoading(false);
+        return;
+      }
       /*
        * TOKEN_REFRESHED:
        *
