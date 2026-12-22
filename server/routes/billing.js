@@ -24,20 +24,43 @@ router.post("/webhook",async(req,res)=>{
 });
 router.post("/verify",async(req,res)=>res.json({product:await settle(req.body?.reference)}));
 
+const cooldown = 300;
+const sending = new Set();
+function retry(res, seconds) {
+  return res.set("Retry-After", String(seconds)).status(429).json({retryAfter:seconds});
+}
+
 router.post("/reports/request",async(req,res)=>{
   if(!process.env.RESEND_API_KEY || !process.env.REPORT_FROM) return res.sendStatus(503);
   const {email,name,inputs}=req.body ?? {};
   if(typeof email!=="string" || email.length>254 || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email) ||
     (inputs && (typeof name!=="string" || !name.trim() || name.length>100))) return res.sendStatus(400);
   const address=email.toLowerCase();
-  const recent=await read(links().select("created_at").eq("email",address).gt("created_at",ago(60000)).limit(1));
-  if(recent.length) return res.sendStatus(429);
-  const token=randomBytes(32).toString("hex");
-  await read(links().insert({email:address,name:inputs?name.trim():"",snapshot:inputs?reportSnapshot(inputs):null,token_hash:hash(token)}));
-  await mail(address,"Verify your GridScale Africa email",
-    "Open this private link within 30 minutes to "+(inputs?"review your ₦1,500 report order":"retrieve your purchased reports")+
-    ". If you didn't request this, ignore this email.\n\n"+process.env.CLIENT_URL+"/reports#"+token,randomUUID());
-  res.sendStatus(202);
+  if (sending.has(address)) return retry(res, 5);
+  sending.add(address);
+  try {
+    const [recent] = await read(links().select("created_at").eq("email",address)
+      .gt("created_at",ago(cooldown*1000)).order("created_at",{ascending:false}).limit(1));
+    if (recent) {
+      const remaining = Math.ceil((Date.parse(recent.created_at)-Date.now())/1000)+cooldown;
+      return retry(res, Math.max(1,Math.min(cooldown,remaining)));
+    }
+    const token=randomBytes(32).toString("hex");
+    const token_hash=hash(token);
+    await read(links().insert({email:address,name:inputs?name.trim():"",snapshot:inputs?reportSnapshot(inputs):null,token_hash}));
+    try {
+      await mail(address,"Verify your GridScale Africa email",
+        "Open this private link within 30 minutes to "+(inputs?"review your ₦1,500 report order":"retrieve your purchased reports")+
+        ". If you didn't request this, ignore this email.\n\n"+process.env.CLIENT_URL+"/reports#"+token,randomUUID());
+    } catch (error) {
+      // A definite provider rejection should not lock the customer out.
+      if (error.statusCode===503) await read(links().delete().eq("token_hash",token_hash));
+      throw error;
+    }
+    res.status(202).json({retryAfter:cooldown});
+  } finally {
+    sending.delete(address);
+  }
 });
 
 async function verifiedLink(req) {

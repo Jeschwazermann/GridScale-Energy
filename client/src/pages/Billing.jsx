@@ -7,30 +7,70 @@ const billing=axios.create({baseURL:import.meta.env.VITE_API_URL});
 const button="rounded-xl bg-teal-800 px-4 py-3 font-semibold text-white disabled:opacity-50";
 const field="min-w-0 w-full rounded-xl border border-slate-300 bg-white p-3";
 function failure(error) {
-  if(error.response?.status===429) return "Please wait a minute before requesting another link.";
   return error.response?.data?.error || "Service unavailable. Please try again later.";
+}
+
+function storedCooldowns() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem("reportCooldowns") || "{}");
+    return Object.fromEntries(Object.entries(saved).filter(([,end])=>end>Date.now()));
+  } catch { return {}; }
 }
 
 export function ReportRequest({inputs}) {
   const [notice,setNotice]=useState("");
   const [busy,setBusy]=useState(false);
+  const [email,setEmail]=useState("");
+  const [deadlines,setDeadlines]=useState(storedCooldowns);
+  const [now,setNow]=useState(Date.now);
+  const address=email.trim().toLowerCase();
+  const seconds=Math.max(0,Math.ceil(((deadlines[address] || 0)-now)/1000));
+  const waiting=seconds>0;
+  const countdown=Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
+  useEffect(()=>{
+    if(!waiting) return;
+    const timer=setInterval(()=>setNow(Date.now()),1000);
+    return ()=>clearInterval(timer);
+  },[waiting]);
+
+  function cooldown(duration=300) {
+    const start=Date.now();
+    const next={...deadlines,[address]:start+duration*1000};
+    setNow(start);
+    setDeadlines(next);
+    try { sessionStorage.setItem("reportCooldowns",JSON.stringify(next)); }
+    catch { /* Server still enforces the limit when storage is disabled. */ }
+  }
+
   async function request(event){
     event.preventDefault();
+    if(busy || waiting) return;
     const form=Object.fromEntries(new FormData(event.currentTarget));
     setBusy(true);
+    setNotice("");
     try {
-      await billing.post("/api/billing/reports/request",{...form,inputs});
-      setNotice("Check your inbox. Your private link expires in 30 minutes.");
-    } catch(err){setNotice(failure(err));}
-    finally{setBusy(false);}
+      const {data}=await billing.post("/api/billing/reports/request",{...form,inputs});
+      cooldown(data?.retryAfter);
+      setNotice("Private link sent. Check your inbox or spam folder. The link expires in 30 minutes.");
+    } catch(err){
+      if(err.response?.status===429){
+        cooldown(err.response.data?.retryAfter);
+        setNotice("A link was recently requested. Check your inbox or spam folder.");
+      } else setNotice(failure(err));
+    } finally{setBusy(false);}
   }
   return <section className="my-6 rounded-2xl border border-teal-200 bg-teal-50 p-6">
     <h2 className="text-xl font-bold text-teal-950">{inputs?"Detailed energy report · ₦1,500":"Recover your reports"}</h2>
     <p className="my-3 text-sm">{inputs?"Get a PDF with appliance loads, estimated solar and battery sizing, equipment costs and projected savings. Verify your email before the one-time payment. No account required.":"Use your purchase email to access past PDFs."}</p>
     <form onSubmit={request} className="grid gap-3">
       {inputs && <input aria-label="Name" className={field} name="name" required maxLength={100} placeholder="Full name"/>}
-      <input aria-label="Email" className={field} name="email" type="email" placeholder="Email address" required maxLength={254}/>
-      <button className={button} disabled={busy}>{busy?"Sending…":"Email my private link"}</button>
+      <input aria-label="Email" readOnly={busy} value={email} onChange={event=>{
+        setEmail(event.target.value); setNow(Date.now()); setNotice("");
+      }} className={field} name="email" type="email" placeholder="Email address" required maxLength={254}/>
+      <button type="submit" disabled={busy || waiting}
+        className={button+" transition-colors enabled:cursor-pointer enabled:hover:bg-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800 disabled:cursor-not-allowed"}>
+        {busy?"Sending…":waiting?"Resend in "+countdown:deadlines[address]?"Resend my private link":"Email my private link"}
+      </button>
       {notice && <p role="status">{notice}</p>}
       {inputs && <Link className="underline" to="/reports">Recover previous reports</Link>}
     </form>
