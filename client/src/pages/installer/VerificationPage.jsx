@@ -164,7 +164,7 @@ export default function VerificationPage(){
       {data.canClaim?<Link className="text-teal-800 underline" to="/installer/leads">View local enquiries</Link>:
         <Link className="text-teal-800 underline" to="/installer/settings">Check subscription</Link>}
     </Card>
-    {data.admin && <Button as={Link} to="/installer/admin">Platform administration</Button>}
+    {data.admin && <Button as={Link} to="/admin">Platform administration</Button>}
     {data.reviewer && <Queue/>}
     {["draft","changes_requested","rejected","expired"].includes(data.verification) &&
       <Application previous={data.latest?.details || {}} refresh={refresh}/>}

@@ -12,6 +12,7 @@ import { compareCosts } from "../../services/comparisonService.js";
 import { sizeSystem } from "../../services/sizingService.js";
 import { renderQuotationHtml } from "../../templates/quotationTemplate.js";
 
+// Append --admin to exercise the standalone administration routes.
 const root = process.argv[2];
 assert(root, "Pass the isolated Vite output directory");
 const origin = "https://portal.test";
@@ -60,6 +61,14 @@ page.on("request", async (request) => {
     if (rows) return json(request.headers().accept?.includes("object") ? rows[0] : rows,
       { "content-range": `0-0/${rows.length}` });
   }
+  if (path === "/api/admin") return json({
+    reviewer:true, gross:300000, month:300000, mrr:0, subscriptions:0, reports:300000, comparisons:0,
+    complaints:0, review:0, failures:0, deliveries:0, unconfirmed:1,
+    plans:{trial:4,solo:0,team:0,eligible:0,suspended:0},
+    leads:{total:5,open:2,claimed:3,contacted:2,converted:1,expired:0},
+    quotes:{total:2,offers:3,paid:0,selected:0,cancelled:0}, alerts:0,
+  });
+  if (path === "/api/admin/records") return json({rows:[],more:false});
   if (path === "/api/calculate") {
     const { appliances, gridHours, gridTariff, capex, lifespan } = JSON.parse(request.postData());
     const energy = calculateEnergy(appliances, gridHours);
@@ -124,8 +133,25 @@ async function check(name, widths = [1440, 768, 375, 320]) {
   }
   console.log("Checked", name);
 }
-try {
-  await mkdir(join(root, "screens"), { recursive: true });
+async function checkAdmin() {
+    await visit("/INSTALLER/ADMIN", "Welcome back");
+    await page.type('[name="email"]', user.email);
+    await page.type('[name="password"]', "fixture-only");
+    await page.click('button[type="submit"]');
+    await wait("Gross payments");
+    assert.equal(new URL(page.url()).pathname, "/admin");
+    assert.equal(await page.$(".portal-tabs"),null);
+    await check("admin");
+    await page.click('[aria-label="Administration menu"]');
+    await page.click('a[href="/admin/marketplace"]');
+    await wait("Local introductions");
+    await check("admin-marketplace");
+    await visit("/admin/transactions?status=failed", "No matching records");
+    assert.equal(await page.$eval("select",el=>el.value),"failed");
+    await check("admin-transactions");
+}
+
+async function checkPortal() {
   await visit("/", "GridScale");
   await visit("/calculator", "Solar");
   await page.locator('input[placeholder="Watts"]').fill("500");
@@ -207,6 +233,12 @@ try {
   const pdf = await page.pdf({ format: "A4", printBackground: true });
   assert(pdf.length > 1000);
   console.log("Rendered fixture PDF", pdf.length, "bytes");
+}
+
+try {
+  await mkdir(join(root, "screens"), { recursive: true });
+  if (process.argv.includes("--admin")) await checkAdmin();
+  else await checkPortal();
   assert.deepEqual(failures, []);
 } catch (error) {
   console.error(failures, await page.evaluate(() => document.body.innerText.slice(0, 500)));

@@ -11,7 +11,10 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const from = location.state?.from?.pathname || "/installer/dashboard";
+  const destination = location.state?.from;
+  const from = destination?.pathname
+    ? { pathname: destination.pathname, search: destination.search || "" }
+    : "/installer/dashboard";
   const authError = location.state?.authError ?? null;
   const notice = location.state?.notice ?? null;
 

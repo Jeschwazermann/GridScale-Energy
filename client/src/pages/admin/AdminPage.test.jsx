@@ -1,24 +1,34 @@
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
+import {MemoryRouter,Route,Routes} from "react-router-dom";
 import AdminPage from "./AdminPage";
 import ComplaintForm from "../ComplaintForm";
 
 const adminApi=vi.hoisted(()=>({overview:vi.fn(),records:vi.fn(),resolve:vi.fn()}));
 const verificationApi=vi.hoisted(()=>({queue:vi.fn()}));
 vi.mock("../../services/installerApi",()=>({adminApi,verificationApi}));
-const summary={plans:{},leads:{},quotes:{},gross:850000,failures:1,complaints:1};
+const signOut=vi.hoisted(()=>vi.fn());
+vi.mock("../../contexts/useAuth",()=>({useAuth:()=>({user:{id:"admin",email:"admin@example.org"},signOut})}));
+const summary={plans:{trial:4,solo:1,team:0},leads:{total:12},quotes:{total:3},gross:850000,
+  comparisons:100000,reports:150000,subscriptions:600000,failures:1,complaints:1};
+function mount(url="/admin"){
+  render(<MemoryRouter initialEntries={[url]}><Routes>
+    <Route path="/admin/:section?" element={<AdminPage/>}/>
+    <Route path="/installer/login" element={<p>Signed out</p>}/>
+  </Routes></MemoryRouter>);
+}
 beforeEach(()=>adminApi.overview.mockResolvedValue({data:summary}));
 afterEach(()=>{cleanup();vi.resetAllMocks();});
 it("blocks private views after an access denial",async()=>{
   adminApi.overview.mockRejectedValue({response:{status:403}});
-  render(<AdminPage/>);
+  mount();
   expect(await screen.findByRole("alert")).toHaveTextContent("administrator access required");
   expect(adminApi.records).not.toHaveBeenCalled();
   expect(verificationApi.queue).not.toHaveBeenCalled();
 });
 it("shows naira, filters failures and keeps review controls hidden for non-reviewers",async()=>{
   adminApi.records.mockResolvedValue({data:{rows:[{reference:"INV_example",status:"failed",amount:300000}]}});
-  render(<AdminPage/>);
+  mount();
   expect(await screen.findByText("₦8,500")).toBeVisible();
   expect(screen.queryByText("Installer review")).toBeNull();
   fireEvent.click(screen.getByRole("button",{name:/Failed payments/}));
@@ -29,8 +39,8 @@ it("shows naira, filters failures and keeps review controls hidden for non-revie
 it("links a customer's payment history by ID and paginates the filtered results",async()=>{
   adminApi.records.mockResolvedValueOnce({data:{rows:[{id:"buyer",name:"Ada",email:"buyer@example.org"}]}})
     .mockResolvedValue({data:{rows:[],more:true}});
-  render(<AdminPage/>);
-  fireEvent.click(await screen.findByRole("tab",{name:"Customers"}));
+  mount();
+  fireEvent.click(await screen.findByRole("link",{name:"Customers"}));
   fireEvent.click(await screen.findByText("Payment history"));
   fireEvent.click(await screen.findByText("Next"));
   await waitFor(()=>expect(adminApi.records).toHaveBeenLastCalledWith(expect.objectContaining({section:"transactions",page:1,consumer:"buyer"})));
@@ -40,8 +50,8 @@ it("restricts the complaint review to its installer and records a separate resol
   adminApi.records.mockResolvedValueOnce({data:{rows:[{id:"c",verification:"approved",workspace_id:"linked",message:"Late installation"}]}})
     .mockResolvedValue({data:{rows:[]}});
   verificationApi.queue.mockResolvedValue({data:[]});
-  render(<AdminPage/>);
-  fireEvent.click(await screen.findByRole("tab",{name:"Complaints"}));
+  mount();
+  fireEvent.click(await screen.findByRole("link",{name:"Complaints"}));
   fireEvent.click(await screen.findByText("Review linked installer"));
   expect(verificationApi.queue).toHaveBeenCalledWith("approved",0,"linked");
   fireEvent.change(screen.getByLabelText("Internal resolution"),{target:{value:"Contacted both parties"}});
@@ -58,4 +68,29 @@ it("submits a guest complaint using the verified link and chosen subject",async(
   fireEvent.click(screen.getByText("Submit complaint"));
   expect(await screen.findByRole("status")).toHaveTextContent("Complaint received");
   expect(api.post).toHaveBeenLastCalledWith("/api/billing/support",{token:"private",subject:"lead/1",message:"Installer did not show up."});
+});
+
+it("keeps direct review links private for administrators without reviewer permission",async()=>{
+  mount("/admin/review");
+  expect(await screen.findByRole("heading",{name:"Overview"})).toBeVisible();
+  expect(verificationApi.queue).not.toHaveBeenCalled();
+});
+it("opens marketplace analytics independently of installer navigation",async()=>{
+  mount("/admin/marketplace");
+  expect(await screen.findByText("Local introductions")).toBeVisible();
+  expect(screen.getByText("12")).toBeVisible();
+  expect(screen.getByRole("link",{name:"Marketplace"})).toHaveAttribute("aria-current","page");
+  expect(screen.queryByText("Engineering tools")).toBeNull();
+  const menu=screen.getByRole("button",{name:"Administration menu"});
+  fireEvent.click(menu);
+  expect(menu).toHaveAttribute("aria-expanded","true");
+  fireEvent.click(screen.getByRole("button",{name:"Sign out"}));
+  expect(await screen.findByText("Signed out")).toBeVisible();
+  expect(signOut).toHaveBeenCalledOnce();
+});
+it("loads the requested transaction filter on a direct visit",async()=>{
+  adminApi.records.mockResolvedValue({data:{rows:[]}});
+  mount("/admin/transactions?status=failed");
+  expect(await screen.findByLabelText("Status")).toHaveValue("failed");
+  expect(adminApi.records).toHaveBeenCalledWith(expect.objectContaining({section:"transactions",filter:"failed"}));
 });
