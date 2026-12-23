@@ -1,8 +1,10 @@
+import {CustomerComparisons} from "./QuoteComparisons";
 import { useState,useEffect } from "react";
 import { Link,useLocation } from "react-router-dom";
 import axios from "axios";
 import { billingHistory,subscribe } from "../services/installerApi";
 
+const comparisons=import.meta.env.VITE_COMPARISONS_ENABLED==="true";
 const billing=axios.create({baseURL:import.meta.env.VITE_API_URL});
 const button="rounded-xl bg-teal-800 px-4 py-3 font-semibold text-white disabled:opacity-50";
 const field="min-w-0 w-full rounded-xl border border-slate-300 bg-white p-3";
@@ -60,8 +62,9 @@ export function ReportRequest({inputs}) {
     } finally{setBusy(false);}
   }
   return <section className="my-6 rounded-2xl border border-teal-200 bg-teal-50 p-6">
-    <h2 className="text-xl font-bold text-teal-950">{inputs?"Detailed energy report · ₦1,500":"Recover your reports"}</h2>
+    <h2 className="text-xl font-bold text-teal-950">{comparisons?(inputs?"Energy report or installer quotes":"Access your reports and quotes"):(inputs?"Detailed energy report · ₦1,500":"Recover your reports")}</h2>
     <p className="my-3 text-sm">{inputs?"Get a PDF with appliance loads, estimated solar and battery sizing, equipment costs and projected savings. Verify your email before the one-time payment. No account required.":"Use your purchase email to access past PDFs."}</p>
+    {comparisons && inputs && <p className="mb-4 text-sm">Choose a ₦1,500 PDF or request up to three local quotes for free. Unlock the comparison for ₦1,000 only after two quotes arrive.</p>}
     <form onSubmit={request} className="grid gap-3">
       {inputs && <input aria-label="Name" className={field} name="name" required maxLength={100} placeholder="Full name"/>}
       <input aria-label="Email" readOnly={busy} value={email} onChange={event=>{
@@ -99,6 +102,7 @@ function Guest({token}) {
     {notice && <p role="alert">{notice}</p>}
     {(!token || notice) && <ReportRequest/>}
     {token && !data && !notice && <p>Checking your private link…</p>}
+    {comparisons && data && <CustomerComparisons token={token} canCreate={data.hasAssessment} api={billing}/>}
     {data?.available && <section className="my-6 rounded-2xl bg-teal-50 p-6">
       <h2 className="text-xl font-bold">Your technical report</h2>
       <p className="my-4">Daily demand of {data.daily.toFixed(2)} kWh. One payment includes PDF delivery by email.</p>
@@ -119,21 +123,21 @@ function Result(){
   const [message,setMessage]=useState("Checking your payment…");
   useEffect(()=>{
     const reference=new URLSearchParams(location.search).get("reference");
-    billing.post("/api/billing/verify",{reference}).then(({data})=>setMessage(data.product==="report"?
+    billing.post("/api/billing/verify",{reference}).then(({data})=>setMessage(data.product==="comparison"?"Payment confirmed. Return to your private link or request a new one below to compare quotes.":data.product==="report"?
       "Payment confirmed. Your report will arrive by email. You can also use your original private link to download it once ready.":
       "Payment confirmed. Your monthly subscription is active."))
       .catch(()=>setMessage("Payment has not been confirmed yet. If charged, refresh this page before making another payment."));
   },[]);
   return <div className="space-y-5">
     <p role="status">{message}</p>
-    <Link className="mr-4 underline" to="/reports">Recover reports</Link>
+    <Link className="mr-4 underline" to="/reports">{comparisons?"Access reports and quotes":"Recover reports"}</Link>
     <Link className="underline" to="/installer/settings">Installer settings</Link>
   </div>;
 }
 
 export default function BillingPage(){
   const {pathname,hash}=useLocation();
-  return <main className="mx-auto max-w-xl space-y-6 p-6 py-16">
+  return <main className={"mx-auto space-y-6 p-6 py-16 "+(comparisons && hash?"max-w-5xl":"max-w-xl")}>
     <Link to="/" className="font-semibold text-teal-800">GridScale Africa</Link>
     <h1 className="text-3xl font-bold">{pathname==="/reports"?"Energy reports":"Payment status"}</h1>
     {pathname==="/reports"?<Guest key={hash} token={hash.slice(1)}/>:<Result/>}

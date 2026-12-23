@@ -1,3 +1,4 @@
+import comparisons from "./comparisons.js";
 import {Router} from "express";
 import {randomBytes,createHash,randomUUID} from "node:crypto";
 import {supabaseAdmin as db} from "../lib/supabase.js";
@@ -50,7 +51,7 @@ router.post("/reports/request",async(req,res)=>{
     await read(links().insert({email:address,name:inputs?name.trim():"",snapshot:inputs?reportSnapshot(inputs):null,token_hash}));
     try {
       await mail(address,"Verify your GridScale Africa email",
-        "Open this private link within 30 minutes to "+(inputs?"review your ₦1,500 report order":"retrieve your purchased reports")+
+        "Open this private link within 30 minutes to "+(inputs?"review your energy assessment options":"retrieve your purchases and quotation requests")+
         ". If you didn't request this, ignore this email.\n\n"+process.env.CLIENT_URL+"/reports#"+token,randomUUID());
     } catch (error) {
       // A definite provider rejection should not lock the customer out.
@@ -70,6 +71,7 @@ async function verifiedLink(req) {
   if(!link) throw new AppError("This link expired. Request another email.",410);
   return link;
 }
+router.use("/comparisons",comparisons(verifiedLink));
 router.post("/reports",async(req,res)=>{
   const link=await verifiedLink(req);
   const rows=await read(orders().select("reference,paid_at,pdf_path").eq("product","report")
@@ -77,7 +79,7 @@ router.post("/reports",async(req,res)=>{
   const row=rows.find(o=>o.reference===req.body.download);
   if(row?.pdf_path) return res.json(await read(bucket().createSignedUrl(row.pdf_path,300)));
   const ref="gs-"+link.token_hash.slice(0,32);
-  res.json({available:!!link.snapshot && !rows.some(o=>o.reference===ref),
+  res.json({hasAssessment:!!link.snapshot,available:!!link.snapshot && !rows.some(o=>o.reference===ref),
     daily:link.snapshot?.result.energy.dailyKWh, reports:rows.map(o=>({id:o.reference,date:o.paid_at,ready:!!o.pdf_path}))});
 });
 

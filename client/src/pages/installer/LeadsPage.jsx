@@ -1,3 +1,4 @@
+import {InstallerComparisons} from "../QuoteComparisons";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import { ArrowRight, Mail, MapPin, Phone, RefreshCw, UserPlus } from "lucide-react";
@@ -156,6 +157,7 @@ export default function LeadsPage() {
       <div className="rounded-xl bg-teal-50 p-4 text-sm text-teal-950">
         Local enquiries are available to approved paying installers. <Link className="font-semibold underline" to="/installer/verification">Check verification</Link>
       </div>
+      {import.meta.env.VITE_COMPARISONS_ENABLED==="true" && <InstallerComparisons/>}
       {feedback && <p role="status" className="rounded-xl border border-gray-100 bg-white p-4">{feedback}</p>}
       {failed ? <ErrorState onRetry={reload}>Couldn’t load leads. Check your connection and retry.</ErrorState>
         : loading ? <div role="status">Loading leads…<Skeleton className="mt-3 h-56" /></div> : (

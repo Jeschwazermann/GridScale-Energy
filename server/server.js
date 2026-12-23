@@ -32,3 +32,13 @@ if (process.env.LEAD_ALERTS_ENABLED === "true") {
   }
   processLeadQueue();
 }
+
+if(process.env.COMPARISONS_ENABLED==="true" && process.env.BILLING_ENABLED==="true"){
+  const {notifyComparison}=await import("./services/fulfilment.js");
+  async function checkComparisons(){
+    try {await notifyComparison();}
+    catch {console.error("Comparison notification unavailable. Retrying.");}
+    finally {setTimeout(checkComparisons,15000).unref();}
+  }
+  checkComparisons();
+}

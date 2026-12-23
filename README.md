@@ -92,7 +92,7 @@ Deploy the API, frontend and migration together in a maintenance window. The old
 4. Test with an approved unpaid trial and two approved paid test workspaces. Submit a consented lead. Confirm that the trial sees no leads and only an eligible claimant can see contact details. Suspend the winner to confirm access ends. Approval expires after one year or at the end of the credential date in Lagos, whichever comes first.
 5. Run `psql -X -f supabase/tests/marketplace.sql` from the repository root only in an empty disposable PostgreSQL instance. The fixture creates stub roles, schemas and tables. It uses synthetic customers.
 
-Billing enforcement here covers lead access. Existing assessment and customer tools remain accessible. Paid multi-quote requests are a separate milestone.
+Billing enforcement here covers lead access. Existing assessment and customer tools remain accessible. Multi-quote requests use the additional migration below.
 
 ## Marketplace alert worker and contact deadlines
 
@@ -103,3 +103,13 @@ The worker runs approximately every 15 seconds while the server is awake. It rel
 Use a staging bot for optional Telegram testing. Set backend-only variables `TELEGRAM_BOT_NAME` (username without @), `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` (at least 32 random URL-safe characters). Register the bot’s HTTPS webhook at `/api/alerts/telegram` using Telegram setWebhook with the same secret_token and message updates. Do not use the Paystack webhook secret. Pair in Settings, open the one-time link in a private chat within ten minutes, press Start and return to the portal. Disconnect in Settings or send /stop. No bot configuration is needed for email-only operation.
 
 Inspect gs_lead_alerts for sent, skipped, failed or pending (null) outcomes. The worker checks eligibility again before delivery, leases jobs for two minutes and retries errors with backoff. Email uses a stable provider idempotency key. Telegram may duplicate a notification after a network timeout. Test with synthetic leads and dedicated test recipients before deployment. Check that no alerts are sent for an already-claimed request and that past claimants lose access after timeout.
+
+## Paid quotation comparisons
+
+After the four original migrations and marketplace migrations 005 and 006, apply `supabase/migrations/202612220007_comparisons.sql` on staging. The updated disposable database fixture expects all three marketplace migrations. Keep the production comparison flags off until the complete test-mode journey has been verified.
+
+- Enable `BILLING_ENABLED=true`, `LEAD_ALERTS_ENABLED=true` and `COMPARISONS_ENABLED=true` on the backend. Build the frontend with `VITE_BILLING_ENABLED=true`, `VITE_LEAD_ALERTS=true` and `VITE_COMPARISONS_ENABLED=true`. Use the existing Paystack test secret, webhook and Resend sender. No additional subscription plan is required.
+- From a calculator result, request an email link and open it. Choose a state and LGA and confirm anonymous sharing. The link can create one request. The customer can cancel before starting checkout. No PDF purchase is needed. A fresh link from /reports recovers all comparisons for the verified email.
+- In Leads, eligible installers reserve one of three slots per request. Each workspace can reserve once. An expired reservation opens capacity for another workspace after 72 hours. New submissions end seven days after the request. Submitted offers are final. Only the selected workspace sees the customer's name and email.
+- After two eligible quotations, the worker sends a ready notice. Test ₦1,000 checkout, callback and webhook replay with test credentials. A third quote arriving before selection is included. Validate that the installer and customer can see each other's contact details only after explicit selection. GridScale collects no installation payments.
+- Comparison payments are recorded on gs_comparisons using a unique cmp- reference, amount in kobo and paid_at. Reopening checkout reuses the stored authorization URL. If initialization failed before an URL was issued, retry after two minutes. Reconcile an expired provider checkout before attempting a replacement. The verification endpoint remains available for in-flight transactions while the comparison UI is disabled.

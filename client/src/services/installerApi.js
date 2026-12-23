@@ -124,3 +124,8 @@ export const alertApi = {
   update:body=>api.put("/api/alerts",body),
   connect:()=>api.post("/api/alerts/connect"),
 };
+
+export const bidApi={
+  list:()=>api.get("/api/billing/comparisons/installer"),
+  send:(id,body)=>api.post("/api/billing/comparisons/installer/"+id,body),
+};

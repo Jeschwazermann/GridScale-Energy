@@ -1,6 +1,6 @@
 import {supabaseAdmin as db} from "../lib/supabase.js";
 import {makeReport} from "./report.js";
-import {paystack,planCode,verifyCharge} from "./payments.js";
+import {paystack,planCode,verifyCharge,prices} from "./payments.js";
 import {AppError} from "../utils/AppError.js";
 
 export async function read(query) {
@@ -21,6 +21,17 @@ export const bucket=()=>db.storage.from("energy-reports");
 export async function settle(reference,renewal=false) {
   if(typeof reference!=="string" || !/^[a-zA-Z0-9.=_-]{5,150}$/.test(reference))
     throw new AppError("Invalid payment reference.",400);
+  if(reference.startsWith("cmp-")){
+    const table=()=>db.from("gs_comparisons");
+    const row=await read(table().select("reference,paid_at,amount,gs_consumers(email)").eq("reference",reference).maybeSingle());
+    if(!row || row.amount!==prices.comparison) throw new AppError("Unknown comparison.",404);
+    if(!row.paid_at){
+      const tx=await paystack("transaction/verify/"+encodeURIComponent(reference));
+      verifyCharge({...row,product:"comparison",email:row.gs_consumers.email},tx,reference);
+      await read(table().update({paid_at:tx.paid_at}).eq("reference",reference).is("paid_at",null));
+    }
+    return "comparison";
+  }
   let order=await read(orders().select("*").eq("reference",reference).maybeSingle());
   if(!order && !renewal) throw new AppError("Unknown order.",404);
   if(order?.paid_at) return order.product;
@@ -68,4 +79,14 @@ export async function deliverNext() {
     // Keep provider messages, addresses and assessment data out of production logs.
     throw Object.assign(new Error("Report delivery failed",{cause}),{stage});
   }
+}
+
+export async function notifyComparison(){
+  const job=await read(db.rpc("gs_ready_comparison"));
+  if(!job) return;
+  await mail(job.email,"Your solar quotations are ready",
+    "At least two installers have submitted quotes. Visit "+process.env.CLIENT_URL+
+    "/reports to request a private link and unlock the comparison for ₦1,000. No additional fee applies for a third quote.",
+    "compare-"+job.id);
+  await read(db.from("gs_comparisons").update({notified_at:new Date().toISOString()}).eq("id",job.id));
 }

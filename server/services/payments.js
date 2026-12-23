@@ -1,7 +1,7 @@
 import {createHmac,timingSafeEqual} from "node:crypto";
 import {AppError} from "../utils/AppError.js";
 
-export const prices = Object.freeze({report:150000,solo:300000,team:1000000});
+export const prices = Object.freeze({comparison:100000,report:150000,solo:300000,team:1000000});
 export function signatureValid(raw,headers,env=process.env,now=Date.now()) {
   const signed = headers["paystack-signature"];
   const secret = env.PAYSTACK_WEBHOOK_SECRET;
@@ -35,7 +35,7 @@ export function verifyCharge(order,tx,reference) {
   if (!order || tx.status!=="success" || tx.currency!=="NGN" || tx.reference!==reference ||
       !Number.isFinite(Date.parse(tx.paid_at)) || tx.amount!==order.amount ||
       tx.customer?.email?.toLowerCase()!==order.email || !tx.customer.customer_code ||
-      (order.product==="report" ? reference!==order.reference || planCode(tx) :
+      (["report","comparison"].includes(order.product) ? reference!==order.reference || planCode(tx) :
         !order.plan_code || planCode(tx)!==order.plan_code ||
         (reference!==order.reference && tx.customer.customer_code!==order.customer_code)))
     throw new AppError("Payment details did not match this order.",409);
