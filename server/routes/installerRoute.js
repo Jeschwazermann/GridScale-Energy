@@ -44,7 +44,6 @@ async function readWorkspace(req) {
 }
 router.get("/workspace", async (req,res) => res.json(await readWorkspace(req)));
 router.use("/leads", async (req,res,next) => {
-  if (process.env.ENFORCE_MARKETPLACE_ACCESS !== "true") return next();
   if (!(await readWorkspace(req)).canClaim)
     return res.status(403).json({message:"An approved, active paid workspace is required."});
   next();

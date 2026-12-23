@@ -40,7 +40,7 @@ const assessment = {
 const customer = { id: "c", name: "Ife Adeyemi", phone: "08000000000", state: "Lagos", status: "quoted",
   created_at, assessments: [assessment], quotations: [] };
 const lead = { ...customer, id: "l", name: "Sam Bello", status: "new", calculator_result: results };
-const tables = { customers: [customer], leads: [lead], assessments: [assessment], quotations: [], consumption_profiles: [] };
+const tables = { customers: [customer], gs_market_leads: [lead], assessments: [assessment], quotations: [], consumption_profiles: [] };
 const failures = [];
 const browser = await puppeteer.launch({ headless: "shell" });
 const page = await browser.newPage();

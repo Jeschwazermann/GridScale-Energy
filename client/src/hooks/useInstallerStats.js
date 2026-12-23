@@ -44,8 +44,8 @@ async function loadDashboard(userId, signal) {
       .order("created_at", { ascending: false }).limit(5)
       .order("created_at", { referencedTable: "assessments", ascending: false })
       .limit(1, { referencedTable: "assessments" }), signal),
-    checked(supabase.from("leads")
-      .select("id,name,phone,state,created_at,calculator_result", { count: "exact" })
+    checked(supabase.from("gs_market_leads")
+      .select("id,name,phone,state,lga,created_at,calculator_result", { count: "exact" })
       .is("claimed_by", null).order("created_at", { ascending: false }).limit(5), signal),
     checked(supabase.from("quotations").select("id", { count: "exact", head: true })
       .eq("installer_id", userId).in("status", ["sent", "accepted"]), signal),

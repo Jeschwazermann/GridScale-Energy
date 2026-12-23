@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useOutletContext } from "react-router-dom";
+import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import { ArrowRight, Mail, MapPin, Phone, RefreshCw, UserPlus } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../contexts/useAuth";
@@ -70,7 +70,7 @@ export default function LeadsPage() {
       try {
         const rows = [];
         while (!signal.aborted) {
-          const { data, error, count } = await supabase.from("leads")
+          const { data, error, count } = await supabase.from("gs_market_leads")
             .select("id,name,phone,email,state,lga,created_at,status,claimed_by,calculator_result", { count: "exact" })
             .or(`claimed_by.is.null,claimed_by.eq.${user.id}`)
             .order("created_at", { ascending: false }).order("id")
@@ -134,6 +134,9 @@ export default function LeadsPage() {
       <PageHeader title="Leads" description="Claim a calculator request to follow up and create a customer record."
         action={<Button variant="secondary" disabled={loading || pending != null}
           onClick={() => { setFeedback(""); reload(); }}><RefreshCw size={15} />Refresh</Button>} />
+      <div className="rounded-xl bg-teal-50 p-4 text-sm text-teal-950">
+        Local enquiries are available to approved paying installers. <Link className="font-semibold underline" to="/installer/verification">Check verification</Link>
+      </div>
       {feedback && <p role="status" className="rounded-xl border border-gray-100 bg-white p-4">{feedback}</p>}
       {failed ? <ErrorState onRetry={reload}>Couldn’t load leads. Check your connection and retry.</ErrorState>
         : loading ? <div role="status">Loading leads…<Skeleton className="mt-3 h-56" /></div> : (

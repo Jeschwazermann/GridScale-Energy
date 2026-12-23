@@ -51,8 +51,6 @@ The authenticated installer route `/installer/engineering` supports preliminary 
 Apply `supabase/migrations/202612190001_workspaces.sql` to a staging Supabase database before enabling persistence. It assumes public.installers.id matches auth.users.id. Existing confirmed installers receive a trial starting at migration time. Future trials start at confirmation. This migration records eligibility only. It leaves existing installer records in place and does not enable shared customer access.
 
 - Build the client with `VITE_WORKSPACE_STATUS=true` to preview the owner's plan in Settings.
-- Set server `ENFORCE_MARKETPLACE_ACCESS=true` to require an approved workspace with unexpired payment and verification for all Express installer lead endpoints. This blocks existing installers without those records. Checkout and reviewer workflows are pending.
-- Before marketplace rollout, restrict direct Supabase access to existing leads and audit existing policies. The Express preview redacts unclaimed contacts but cannot change direct database access. Do not enable public marketplace onboarding until database policies, approval, subscription provisioning and location filtering are implemented.
 
 ## Installer price catalogue
 
@@ -83,3 +81,15 @@ Billing is disabled by default. Apply `supabase/migrations/202612190004_billing.
 - Test an installer subscription in Settings. Confirm the initial charge, callback replay, renewal and billing history. Check the provider's transaction verification response includes the selected plan code and customer code. Access dates currently advance one calendar month from each successful charge. Confirm renewal dates with Paystack, particularly for month-end dates.
 
 Keep ALLOW_LIVE_PAYMENTS unset. Before a live rollout, complete workspace entitlement enforcement across existing APIs and direct Supabase policies, team invitations, cancellation and plan changes, failed-payment handling, refunds and reconciliation. Configure email abuse limits, retention for unused report requests and monitoring for delivery retries. The checkout guard prevents simultaneous plan initialization within 30 minutes. Verify expired provider sessions cannot still be paid before accepting real payments.
+
+## Installer screening and single-customer introductions
+
+Deploy the API, frontend and migration together in a maintenance window. The old portal queried raw leads and cannot load leads after the migration. The new portal expects the restricted view. Do not roll back to the old client to restore access.
+
+1. On a staging copy with the original GridScale schema and all four December 19 migrations, run `supabase/migrations/202612220005_marketplace.sql`. It revokes direct lead access, records consent for new requests and creates private evidence storage. Existing unclaimed requests lack consent timestamps and stay hidden. Never apply the fixture under supabase/tests to a running project.
+2. Add `VERIFICATION_ADMIN_IDS` to the Render **backend** as comma-separated Supabase Auth UUIDs of trusted reviewers who have portal accounts. Empty means no reviewers. Use a separate reviewer for each applicant. Marketplace checks now apply regardless of ENFORCE_MARKETPLACE_ACCESS.
+3. Open Settings → Installer verification. Submit a synthetic test application with a PDF up to 3 MB. The first version covers one state per application, either statewide or one LGA. Reviewers use the same page to check identity, call the business and references, check registration, credentials, portfolio and area, then record a decision. Feedback is visible to the applicant. Treat uploaded PDFs as untrusted. Review evidence using an isolated viewer. Establish retention and deletion procedures before collecting live evidence.
+4. Test with an approved unpaid trial and two approved paid test workspaces. Submit a consented lead. Confirm that the trial sees no leads and only an eligible claimant can see contact details. Suspend the winner to confirm access ends. Approval expires after one year or at the end of the credential date in Lagos, whichever comes first.
+5. Run `psql -X -f supabase/tests/marketplace.sql` from the repository root only in an empty disposable PostgreSQL instance. The fixture creates stub roles, schemas and tables. It uses synthetic customers.
+
+Billing enforcement here covers lead access. Existing assessment and customer tools remain accessible. Automated notifications, claim release and multi-quote requests are separate milestones.

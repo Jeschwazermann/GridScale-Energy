@@ -40,7 +40,7 @@ export default function InstallerLayout() {
     let cancelled = false;
     async function loadCount() {
       try {
-        const { count, error } = await supabase.from("leads")
+        const { count, error } = await supabase.from("gs_market_leads")
           .select("id", { count: "exact", head: true })
           .is("claimed_by", null);
         if (!cancelled && !error) setCount(count);

@@ -77,7 +77,8 @@ export default function LeadModal({
         email: form.email.trim() || null,
         state: form.state || null,
         address: form.address.trim() || null,
-        LGA: form.lga || null,
+        lga: form.lga || null,
+        consent: true,
         calculatorResult: calculatorResult ?? null,
         calculatorInputs: calculatorInputs ?? null,
       });
@@ -137,9 +138,9 @@ export default function LeadModal({
               ⚡ You're one step closer to reliable power
             </h3>
             <p className="text-gray-500 text-sm leading-relaxed mb-3">
-              Your request has been sent to a verified solar installer. They'll
-              contact <strong className="text-gray-700">{form.name}</strong> on{" "}
-              <strong className="text-gray-700">{form.phone}</strong> shortly.
+              Your request is open to verified installers serving {form.state}.
+              Once an installer claims it, they can contact you on{" "}
+              <strong className="text-gray-700">{form.phone}</strong>.
             </p>
             <div className="flex flex-col items-center gap-1 mb-6 text-xs text-gray-400">
               <span>
@@ -300,6 +301,10 @@ export default function LeadModal({
               </p>
             )}
 
+            <label className="flex gap-3 text-sm text-gray-700">
+              <input type="checkbox" required className="mt-1 self-start" />
+              I agree to share my contact details, location and energy assessment with the first verified local installer who claims this request.
+            </label>
             {/* Submit */}
             <button
               type="submit"

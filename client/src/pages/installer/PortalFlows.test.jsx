@@ -10,6 +10,7 @@ import LeadsPage from "./LeadsPage";
 import SettingsPage from "./SettingsPage";
 
 const mocks = vi.hoisted(() => ({
+  fetchWorkspace: async () => ({data:{plan:"trial",seats:1,verification:"draft"}}), billingHistory: async () => ({data:[]}),
   signUp: vi.fn(), signIn: vi.fn(), resetPassword: vi.fn(), updatePassword: vi.fn(),
   signOut: vi.fn(), verifyOtp: vi.fn(), refreshProfile: vi.fn(), refreshLeads: vi.fn(),
   claimLead: vi.fn(), convertLead: vi.fn(), uploadLogo: vi.fn(), updateProfile: vi.fn(), query: vi.fn(),

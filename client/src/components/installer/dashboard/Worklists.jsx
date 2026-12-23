@@ -80,7 +80,7 @@ export function RecentLeads({ leads, pending, onClaim, feedback }) {
             <li key={lead.id} className="flex items-center justify-between gap-2 py-3">
               <div className="min-w-0">
                 <p className="truncate font-semibold">{lead.name}</p>
-                <p className="ui-caption mt-1">{lead.phone}</p>
+                <p className="ui-caption mt-1">{lead.lga || lead.phone}</p>
                 <p className="ui-caption truncate">
                   {[lead.state, formatDate(lead.created_at, { year: false })].filter(Boolean).join(" · ")}
                 </p>

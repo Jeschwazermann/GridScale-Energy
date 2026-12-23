@@ -109,3 +109,11 @@ export const proposalApi = {
 
 export const subscribe = product => api.post("/api/billing/subscribe",{product});
 export const billingHistory = () => api.get("/api/billing/history");
+
+export const verificationApi = {
+  status: () => api.get("/api/verification"),
+  submit: body => api.post("/api/verification",body),
+  queue: status => api.get("/api/verification/admin",{params:{status}}),
+  evidence: id => api.get("/api/verification/admin/"+id+"/evidence"),
+  review: (id,body) => api.post("/api/verification/admin/"+id,body),
+};

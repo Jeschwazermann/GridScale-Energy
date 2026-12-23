@@ -6,7 +6,7 @@ export function workspaceStatus(row, now = Date.now()) {
     plan: paid ? row.plan : trial ? "trial" : "inactive",
     expires: paid ? row.paid_until : trial ? new Date(end).toISOString() : null,
     seats: paid && row.plan === "team" ? 3 : 1,
-    verification: row.verification,
+    verification: row.verification==="approved" && !(Date.parse(row.verified_until)>now) ? "expired" : row.verification,
     canClaim: paid && row.verification === "approved" && Date.parse(row.verified_until) > now,
   };
 }

@@ -17,14 +17,15 @@ export const submitLead = async (req, res, next) => {
       calculatorInputs,
     } = req.body;
 
-    if (!name || !phone) {
-      const err = new AppError("Name and phone number are required.", 400);
+    if (!name || !phone || !state || req.body.consent !== true) {
+      const err = new AppError("Name, phone number, state and sharing consent are required.", 400);
       return next(err);
     }
 
     const { data, error } = await supabaseAdmin
       .from("leads")
       .insert({
+        consent_at: new Date().toISOString(),
         name,
         phone,
         email: email || null,
@@ -47,73 +48,18 @@ export const submitLead = async (req, res, next) => {
   }
 };
 
-/* GET /api/installer/leads — get all unclaimed leads + leads claimed by this installer */
-export const getLeads = async (req, res, next) => {
-  try {
-    const db = supabaseForUser(req.token);
-    const { data, error } = await db
-      .from("leads")
-      .select("*")
-      .or(`claimed_by.is.null,claimed_by.eq.${req.user.id}`)
-      .order("created_at", { ascending: false });
-
-    if (error) throw error;
-    res.json(data.map(leadPreview));
-  } catch (err) {
-    next(err);
-  }
+export const getLeads = async (req,res) => {
+  const {data,error}=await supabaseForUser(req.token).from("gs_market_leads")
+    .select("*").order("created_at",{ascending:false});
+  if(error) throw error;
+  res.json(data.map(leadPreview));
 };
 
-/* PUT /api/installer/leads/:id/claim — installer claims a lead */
-export const claimLead = async (req, res, next) => {
-  try {
-    const db = supabaseForUser(req.token);
-
-    /* First, read the lead to check its current state */
-    const { data: lead, error: leadError } = await db
-      .from("leads")
-      .select("*")
-      .eq("id", req.params.id)
-      .maybeSingle();
-
-    //console.log("Lead read result:", { lead, leadError, userId: req.user.id });
-
-    if (leadError) throw leadError;
-    if (!lead) return next(new AppError("Lead not found.", 404));
-
-    /* Already claimed by this installer — idempotent success */
-    if (lead.claimed_by === req.user.id) {
-      return res.json(lead);
-    }
-
-    /* Already claimed by someone else */
-    if (lead.claimed_by !== null) {
-      return next(new AppError("Lead not found or already claimed.", 409));
-    }
-
-    /* Use admin client for the update — RLS on the leads table would
-       otherwise silently block the write and return data: null, which
-       looks identical to a 409 conflict from the controller's perspective */
-    const { data, error } = await supabaseAdmin
-      .from("leads")
-      .update({
-        claimed_by: req.user.id,
-        status: "claimed",
-      })
-      .eq("id", req.params.id)
-      .is("claimed_by", null) // prevent double-claiming in a race
-      .select()
-      .maybeSingle();
-
-    // console.log("Claim update result:", { data, error });
-    if (error || !data) {
-      return next(new AppError("Lead not found or already claimed.", 409));
-    }
-
-    res.json(data);
-  } catch (err) {
-    next(err);
-  }
+export const claimLead = async (req,res) => {
+  const {data,error}=await supabaseAdmin.rpc("gs_claim",{p_owner:req.user.id,p_lead:req.params.id});
+  if(error) throw error;
+  if(!data) throw new AppError("This lead is no longer available.",409);
+  res.json(data);
 };
 
 /* PUT /api/installer/leads/:id/convert — create customer + mark lead converted */

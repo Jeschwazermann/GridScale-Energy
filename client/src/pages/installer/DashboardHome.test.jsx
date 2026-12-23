@@ -20,7 +20,7 @@ beforeEach(() => {
       { results: { comparison: { savingsPerYear: 0 } } },
     ] }, { id: 6, name: "Ada", status: "follow_up" }],
     assessments: [{ created_at: new Date().toISOString() }],
-    leads: [{ id: 9, name: "Sam" }],
+    gs_market_leads: [{ id: 9, name: "Sam" }],
     quotations: [],
   };
   from.mockImplementation((table) => {
@@ -77,7 +77,7 @@ it("allows retry without presenting a failed query as zero activity", async () =
   expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t refresh");
   expect(screen.queryByText("Total customers")).toBeNull();
   rows.customers = [];
-  rows.leads = [];
+  rows.gs_market_leads = [];
   fireEvent.click(screen.getByText("Retry"));
   expect(await screen.findByText("No customers yet")).toBeVisible();
   expect(screen.getByText("No leads waiting")).toBeVisible();
@@ -86,7 +86,7 @@ it("allows retry without presenting a failed query as zero activity", async () =
 it.each([true, false])("refreshes the dashboard and shell after a claim, success=%s", async (success) => {
   mount();
   const button = await screen.findByRole("button", { name: "Claim lead for Sam" });
-  rows.leads = [];
+  rows.gs_market_leads = [];
   if (!success) claimLead.mockRejectedValueOnce({ response: { status: 409 } });
   fireEvent.click(button);
   expect(await screen.findByText("No leads waiting")).toBeVisible();
