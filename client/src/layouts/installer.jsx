@@ -49,9 +49,11 @@ export default function InstallerLayout() {
       }
     }
     loadCount();
+    const timer=setInterval(()=>{if(!document.hidden)loadCount();},30000);
     window.addEventListener("focus", refreshLeads);
     return () => {
       cancelled = true;
+      clearInterval(timer);
       window.removeEventListener("focus", refreshLeads);
     };
   }, [user.id, pathname, revision]);

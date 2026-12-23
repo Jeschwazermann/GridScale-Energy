@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   fetchWorkspace: async () => ({data:{plan:"trial",seats:1,verification:"draft"}}), billingHistory: async () => ({data:[]}),
   signUp: vi.fn(), signIn: vi.fn(), resetPassword: vi.fn(), updatePassword: vi.fn(),
   signOut: vi.fn(), verifyOtp: vi.fn(), refreshProfile: vi.fn(), refreshLeads: vi.fn(),
-  claimLead: vi.fn(), convertLead: vi.fn(), uploadLogo: vi.fn(), updateProfile: vi.fn(), query: vi.fn(),
+  claimLead: vi.fn(), contactLead: vi.fn(), convertLead: vi.fn(), uploadLogo: vi.fn(), updateProfile: vi.fn(), query: vi.fn(),
 }));
 vi.mock("../../contexts/useAuth", () => ({
   useAuth: () => ({ ...mocks, user: { id: "me", email: "me@example.com" },
@@ -139,4 +139,15 @@ it("allows logo upload retry after the server rejects a file", async () => {
   fireEvent.change(screen.getByLabelText("Company logo file"), { target: { files: [file] } });
   expect(await screen.findByRole("alert")).toHaveTextContent("logo update");
   expect(screen.getByText("Upload logo")).toBeEnabled();
+});
+
+it("records initial contact without converting a customer", async()=>{
+  mocks.claimLead.mockResolvedValue({data:{claimed_at:new Date().toISOString()}});
+  mocks.contactLead.mockResolvedValue({data:{contacted_at:new Date().toISOString()}});
+  mount("/installer/leads");
+  fireEvent.click(await screen.findByText("Claim lead"));
+  fireEvent.click(await screen.findByText("Mark contacted"));
+  expect(await screen.findByText("Contact recorded")).toBeVisible();
+  expect(mocks.contactLead).toHaveBeenCalledWith("a");
+  expect(mocks.convertLead).not.toHaveBeenCalled();
 });

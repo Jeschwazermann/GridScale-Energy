@@ -23,6 +23,7 @@ import {
 import {
   getLeads,
   claimLead,
+  contactLead,
   convertLead,
 } from "../controllers/leadController.js";
 import {
@@ -71,6 +72,7 @@ router.put("/quotations/:id", updateQuotation);
 /* ── Leads ── */
 router.get("/leads", getLeads);
 router.put("/leads/:id/claim", claimLead);
+router.put("/leads/:id/contact", contactLead);
 router.put("/leads/:id/convert", convertLead);
 
 /* ── Profile ── */

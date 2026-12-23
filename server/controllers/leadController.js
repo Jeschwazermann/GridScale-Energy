@@ -25,6 +25,7 @@ export const submitLead = async (req, res, next) => {
     const { data, error } = await supabaseAdmin
       .from("leads")
       .insert({
+        allow_reassignment: req.body.allowReassignment===true,
         consent_at: new Date().toISOString(),
         name,
         phone,
@@ -62,29 +63,21 @@ export const claimLead = async (req,res) => {
   res.json(data);
 };
 
-/* PUT /api/installer/leads/:id/convert — create customer + mark lead converted */
+async function recordContact(req) {
+  const {data,error}=await supabaseAdmin.rpc("gs_record_contact",{p_owner:req.user.id,p_lead:req.params.id});
+  if(error) throw error;
+  if(!data) throw new AppError("The claim has expired or is unavailable.",409);
+  return data;
+}
+
+export async function contactLead(req,res) {
+  const {contacted_at}=await recordContact(req);
+  res.json({contacted_at});
+}
+
 export const convertLead = async (req, res, next) => {
   try {
-    // console.log(
-    //   "[convertLead] Starting — lead:",
-    //   req.params.id,
-    //   "installer:",
-    //   req.user.id,
-    // );
-
-    /* Fetch lead — only matches if this installer owns it */
-    const { data: lead, error: leadErr } = await supabaseAdmin
-      .from("leads")
-      .select("*")
-      .eq("id", req.params.id)
-      .eq("claimed_by", req.user.id)
-      .maybeSingle();
-
-    // console.log("[convertLead] Lead fetch:", { lead, leadErr });
-
-    if (leadErr) throw leadErr;
-    if (!lead) return next(new AppError("Lead not found.", 404));
-
+    const lead=await recordContact(req);
     /* Create customer from lead */
     const { data: customer, error: custErr } = await supabaseAdmin
       .from("customers")

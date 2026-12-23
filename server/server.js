@@ -22,3 +22,13 @@ if (process.env.BILLING_ENABLED === "true") {
   }
   work();
 }
+
+if (process.env.LEAD_ALERTS_ENABLED === "true") {
+  const {deliverAlerts} = await import("./services/leadAlerts.js");
+  async function processLeadQueue() {
+    try { await deliverAlerts(); }
+    catch { console.error("Lead alert queue unavailable. Check marketplace migrations."); }
+    finally { setTimeout(processLeadQueue,15000).unref(); }
+  }
+  processLeadQueue();
+}

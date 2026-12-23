@@ -1,3 +1,4 @@
+import LeadAlerts from "../../components/installer/LeadAlerts";
 import { Link } from "react-router-dom";
 import { Plans } from "../Billing";
 import { useEffect, useRef, useState } from "react";
@@ -159,6 +160,7 @@ export default function SettingsPage() {
       <Link className="font-semibold text-teal-800 underline" to="/installer/verification">Installer verification</Link>
       <PageHeader title="Settings" description="Manage your company details, quotation branding and assessment prices." />
       {(import.meta.env.VITE_WORKSPACE_STATUS === "true" || import.meta.env.VITE_BILLING_ENABLED === "true") && <WorkspaceStatus key={"workspace-"+user.id} />}
+      {import.meta.env.VITE_LEAD_ALERTS === "true" && <LeadAlerts />}
       {profile?.id === user.id
         ? <ProfileEditor key={user.id} user={user} profile={profile} refreshProfile={refreshProfile} />
         : <ErrorState onRetry={refreshProfile}>Your installer profile is unavailable.</ErrorState>}

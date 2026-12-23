@@ -3,7 +3,7 @@ import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import { ArrowRight, Mail, MapPin, Phone, RefreshCw, UserPlus } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../contexts/useAuth";
-import { claimLead, convertLead } from "../../services/installerApi";
+import { claimLead, convertLead, contactLead } from "../../services/installerApi";
 import { formatDate, formatNaira } from "../../utils/formatters";
 import { Badge, Button, Card, EmptyState, ErrorState, Input, PageHeader, Skeleton } from "../../components/installer/ui";
 
@@ -33,6 +33,13 @@ function LeadCard({ lead, pending, act }) {
         {lead.phone && <a className="flex items-center gap-2 hover:underline" href={`tel:${lead.phone}`}><Phone size={15} />{lead.phone}</a>}
         {lead.email && <a className="flex items-center gap-2 wrap-anywhere hover:underline" href={`mailto:${lead.email}`}><Mail size={15} />{lead.email}</a>}
       </div>
+      {lead.status==="claimed" && (lead.contacted_at ?
+        <p className="text-sm text-teal-800">Contact recorded</p> :
+        <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm">
+          <p>After reaching out, record contact or convert this lead{lead.claimed_at ?
+            " by "+new Date(Date.parse(lead.claimed_at)+86400000).toLocaleString("en-GB",{timeZone:"Africa/Lagos"})+" WAT" : ""}.</p>
+          <Button variant="secondary" disabled={pending!=null} onClick={()=>act(lead,"contact")}>Mark contacted</Button>
+        </div>)}
       <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
         <div>
           <p className="ui-caption">Est. yearly savings</p>
@@ -71,7 +78,7 @@ export default function LeadsPage() {
         const rows = [];
         while (!signal.aborted) {
           const { data, error, count } = await supabase.from("gs_market_leads")
-            .select("id,name,phone,email,state,lga,created_at,status,claimed_by,calculator_result", { count: "exact" })
+            .select("id,name,phone,email,state,lga,created_at,status,claimed_by,claimed_at,contacted_at,calculator_result", { count: "exact" })
             .or(`claimed_by.is.null,claimed_by.eq.${user.id}`)
             .order("created_at", { ascending: false }).order("id")
             .range(rows.length, rows.length + 499).abortSignal(signal);
@@ -91,6 +98,14 @@ export default function LeadsPage() {
     return () => controller.abort();
   }, [user.id, revision]);
 
+  useEffect(()=>{
+    if(pending!=null) return;
+    const refresh=()=>{if(!document.hidden)setRevision(n=>n+1);};
+    const timer=setInterval(refresh,30000);
+    window.addEventListener("focus",refresh);
+    return ()=>{clearInterval(timer);window.removeEventListener("focus",refresh);};
+  },[pending]);
+
   function reload() {
     setLoading(true);
     setFailed(false);
@@ -98,12 +113,16 @@ export default function LeadsPage() {
     refreshLeads();
   }
 
-  async function act(lead) {
+  async function act(lead,action) {
     if (pending != null) return;
     setPending(lead.id);
     setFeedback("");
     try {
-      if (lead.status === "new" && !lead.claimed_by) {
+      if(action==="contact"){
+        const {data}=await contactLead(lead.id);
+        setLeads(rows=>rows.map(row=>row.id===lead.id?{...row,contacted_at:data.contacted_at}:row));
+        setFeedback("Contact recorded.");
+      } else if (lead.status === "new" && !lead.claimed_by) {
         const response = await claimLead(lead.id);
         setLeads((rows) => rows.map((row) => row.id === lead.id
           ? { ...row, ...response?.data, status: "claimed", claimed_by: user.id } : row));
@@ -116,7 +135,7 @@ export default function LeadsPage() {
         navigate(`/installer/customers/${data.customerId}`);
       }
     } catch (err) {
-      setFeedback(lead.status === "claimed"
+      setFeedback(action==="contact" ? "Could not record contact. Check that the claim is still active." : lead.status === "claimed"
         ? "Couldn’t confirm conversion. Check Customers before trying again."
         : err.response?.status === 409 ? "This lead is no longer available." : "Couldn’t confirm the claim. Check your claimed leads.");
       reload();

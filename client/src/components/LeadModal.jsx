@@ -79,6 +79,7 @@ export default function LeadModal({
         address: form.address.trim() || null,
         lga: form.lga || null,
         consent: true,
+        allowReassignment: e.currentTarget.elements.reassign.checked,
         calculatorResult: calculatorResult ?? null,
         calculatorInputs: calculatorInputs ?? null,
       });
@@ -304,6 +305,10 @@ export default function LeadModal({
             <label className="flex gap-3 text-sm text-gray-700">
               <input type="checkbox" required className="mt-1 self-start" />
               I agree to share my contact details, location and energy assessment with the first verified local installer who claims this request.
+            </label>
+            <label className="flex items-start gap-3 text-sm text-gray-700">
+              <input type="checkbox" name="reassign" className="mt-1" />
+              If the first installer does not record contact within 24 hours, share my request with one more verified installer. This is optional.
             </label>
             {/* Submit */}
             <button

@@ -117,3 +117,10 @@ export const verificationApi = {
   evidence: id => api.get("/api/verification/admin/"+id+"/evidence"),
   review: (id,body) => api.post("/api/verification/admin/"+id,body),
 };
+
+export const contactLead = id => api.put(`/api/installer/leads/${id}/contact`);
+export const alertApi = {
+  get:()=>api.get("/api/alerts"),
+  update:body=>api.put("/api/alerts",body),
+  connect:()=>api.post("/api/alerts/connect"),
+};

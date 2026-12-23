@@ -1,3 +1,4 @@
+import alerts from "./routes/alerts.js";
 import verification from "./routes/verification.js";
 import billing from "./routes/billing.js";
 import proposals from "./routes/proposals.js";
@@ -53,6 +54,7 @@ app.use("/api", calculatorRoutes);
 app.use("/api/engineering", engineering);
 app.use("/api/catalogue", catalogueRoutes);
 app.use("/api/proposals", proposals);
+app.use("/api/alerts", alerts);
 app.use("/api/verification", verification);
 app.use("/api/installer", installerRoutes);
 app.use("/api/leads", leadRoutes);
