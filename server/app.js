@@ -1,3 +1,4 @@
+import admin from "./routes/admin.js";
 import alerts from "./routes/alerts.js";
 import verification from "./routes/verification.js";
 import billing from "./routes/billing.js";
@@ -49,6 +50,7 @@ app.use(
   }),
 );
 
+app.use("/api/admin", admin);
 app.use("/api/billing", billing);
 app.use("/api", calculatorRoutes);
 app.use("/api/engineering", engineering);

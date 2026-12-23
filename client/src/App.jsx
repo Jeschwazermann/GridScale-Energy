@@ -23,6 +23,7 @@ const CustomerList = lazy(() => import("./pages/installer/CustomerList"));
 const CustomerDetail = lazy(() => import("./pages/installer/CustomerDetail"));
 const QuotationBuilderPage = lazy(() => import("./pages/installer/QuotationBuilderPage"));
 const NewAssessment = lazy(() => import("./pages/installer/new-assessment/NewAssessment"));
+const AdminPage = lazy(() => import("./pages/installer/AdminPage"));
 const VerificationPage = lazy(() => import("./pages/installer/VerificationPage"));
 const LeadsPage = lazy(() => import("./pages/installer/LeadsPage"));
 const SettingsPage = lazy(() => import("./pages/installer/SettingsPage"));
@@ -119,6 +120,7 @@ export default function App() {
             <Route path="/installer/customers/:id" element={<CustomerDetail />} />
             <Route path="/installer/customers/:id/quotation-builder" element={<QuotationBuilderPage />} />
             <Route path="/installer/new-assessment" element={<NewAssessment />} />
+            <Route path="/installer/admin" element={<AdminPage />} />
             <Route path="/installer/verification" element={<VerificationPage />} />
             <Route path="/installer/leads" element={<LeadsPage />} />
             <Route path="/installer/settings" element={<SettingsPage />} />

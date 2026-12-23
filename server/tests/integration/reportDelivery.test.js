@@ -4,9 +4,10 @@ import {reportSnapshot} from "../../services/report.js";
 
 const db=vi.hoisted(()=>({from:vi.fn(),storage:{from:vi.fn()}}));
 vi.mock("../../lib/supabase.js",()=>({supabaseAdmin:db}));
-afterEach(()=>vi.unstubAllGlobals());
+afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();});
 
 it("stores a generated PDF, then reuses the same attachment after an email failure",async()=>{
+  vi.stubEnv("PLATFORM_ADMIN_IDS","operator");
   const row={
     reference:"sample",consumer_id:"example",email:"buyer@example.org",
     snapshot:reportSnapshot({appliances:[{name:"Fan",power:60,hours:8,units:2}],
@@ -26,6 +27,8 @@ it("stores a generated PDF, then reuses the same attachment after an email failu
   await expect(deliverNext()).rejects.toMatchObject({stage:"email"});
   expect(row.pdf_path).toBe("example/sample.pdf");
   expect(row.delivered_at).toBeUndefined();
+  expect(row.failure_stage).toBe("email");
+  expect(row.failed_at).toBeTruthy();
   await deliverNext();
   expect(row.delivered_at).toBeTruthy();
   expect(upload).toHaveBeenCalledTimes(1);

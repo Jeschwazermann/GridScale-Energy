@@ -113,7 +113,7 @@ export const billingHistory = () => api.get("/api/billing/history");
 export const verificationApi = {
   status: () => api.get("/api/verification"),
   submit: body => api.post("/api/verification",body),
-  queue: status => api.get("/api/verification/admin",{params:{status}}),
+  queue: (status,page,workspace) => api.get("/api/verification/admin",{params:{status,page,workspace}}),
   evidence: id => api.get("/api/verification/admin/"+id+"/evidence"),
   review: (id,body) => api.post("/api/verification/admin/"+id,body),
 };
@@ -128,4 +128,10 @@ export const alertApi = {
 export const bidApi={
   list:()=>api.get("/api/billing/comparisons/installer"),
   send:(id,body)=>api.post("/api/billing/comparisons/installer/"+id,body),
+};
+
+export const adminApi={
+  overview:()=>api.get("/api/admin"),
+  records:params=>api.post("/api/admin/records",params),
+  resolve:(id,resolution)=>api.post("/api/admin/complaints/"+id+"/resolve",{resolution}),
 };

@@ -1,3 +1,4 @@
+import {adminEnabled,recordInvoiceFailure} from "../services/administration.js";
 import comparisons from "./comparisons.js";
 import {Router} from "express";
 import {randomBytes,createHash,randomUUID} from "node:crypto";
@@ -21,6 +22,7 @@ router.use((req,res,next)=>{
 router.post("/webhook",async(req,res)=>{
   if(!req.rawBody || !signatureValid(req.rawBody,req.headers)) return res.sendStatus(401);
   if(req.body?.event==="charge.success") await settle(req.body.data?.reference,true);
+  if(req.body?.event==="invoice.payment_failed" && adminEnabled()) await recordInvoiceFailure(req.body.data);
   res.sendStatus(200);
 });
 router.post("/verify",async(req,res)=>res.json({product:await settle(req.body?.reference)}));
@@ -79,8 +81,25 @@ router.post("/reports",async(req,res)=>{
   const row=rows.find(o=>o.reference===req.body.download);
   if(row?.pdf_path) return res.json(await read(bucket().createSignedUrl(row.pdf_path,300)));
   const ref="gs-"+link.token_hash.slice(0,32);
-  res.json({hasAssessment:!!link.snapshot,available:!!link.snapshot && !rows.some(o=>o.reference===ref),
+  res.json({support:adminEnabled(),hasAssessment:!!link.snapshot,available:!!link.snapshot && !rows.some(o=>o.reference===ref),
     daily:link.snapshot?.result.energy.dailyKWh, reports:rows.map(o=>({id:o.reference,date:o.paid_at,ready:!!o.pdf_path}))});
+});
+
+router.post("/support",async(req,res)=>{
+  if(!adminEnabled()) return res.sendStatus(404);
+  const {email}=await verifiedLink(req);
+  const {subject,message}=req.body;
+  if(subject===undefined){
+    const rows=await read(db.from("gs_support_subjects").select("subject,occurred_at")
+      .eq("email",email).order("occurred_at",{ascending:false}).limit(100));
+    return res.json(rows);
+  }
+  if(typeof subject!=="string" || subject.length>180 || typeof message!=="string" ||
+      message.trim().length<10 || message.length>2000)
+    return res.status(400).json({error:"Choose a request and enter 10 to 2,000 characters."});
+  const filed=await read(db.rpc("gs_file_complaint",{p_email:email,p_subject:subject,p_message:message.trim()}));
+  if(!filed) return res.status(409).json({error:"This request is unavailable or already has an open complaint."});
+  res.sendStatus(201);
 });
 
 async function initialize(order) {

@@ -119,24 +119,29 @@ function Review({row,refresh}){
   </details>;
 }
 
-function Queue(){
-  const [status,setStatus]=useState("submitted");
+export function Queue({workspace,onDecision}){
+  const [status,setStatus]=useState(workspace?"approved":"submitted");
+  const [page,setPage]=useState(0);
   const [rows,setRows]=useState(null);
   const [revision,setRevision]=useState(0);
   useEffect(()=>{
     let active=true;
-    verificationApi.queue(status).then(r=>{if(active)setRows(r.data);}).catch(()=>{if(active)setRows(false);});
+    verificationApi.queue(status,page,workspace).then(r=>{if(active)setRows(r.data);}).catch(()=>{if(active)setRows(false);});
     return ()=>{active=false;};
-  },[status,revision]);
+  },[status,revision,page,workspace]);
   function refresh(){setRows(null);setRevision(n=>n+1);}
   return <Card className="space-y-4">
     <h2 className="ui-title">Reviewer workspace</h2>
-    <Select label="Review queue" value={status} onChange={e=>{setStatus(e.target.value);refresh();}}>
+    {!workspace && <Select label="Review queue" value={status} onChange={e=>{setPage(0);setStatus(e.target.value);refresh();}}>
       <option value="submitted">Awaiting review</option><option value="approved">Approved installers</option>
-    </Select>
+    </Select>}
     {rows===null?<p>Loading…</p>:rows===false?<p>Unable to load applications.</p>:rows.length?
-      rows.map(row=><Review key={row.id} row={row} refresh={refresh}/>):<p>No applications in this queue.</p>}
-    <Button variant="secondary" onClick={refresh}>Refresh queue</Button>
+      rows.map(row=><Review key={row.id} row={row} refresh={()=>{refresh();onDecision?.();}}/>):<p>No applications in this queue.</p>}
+    <div className="flex flex-wrap gap-2">
+      {page>0 && <Button variant="secondary" onClick={()=>{setPage(page-1);refresh();}}>Previous</Button>}
+      <Button variant="secondary" onClick={refresh}>Refresh queue</Button>
+      {rows?.length===25 && <Button variant="secondary" onClick={()=>{setPage(page+1);refresh();}}>Next</Button>}
+    </div>
   </Card>;
 }
 
@@ -159,6 +164,7 @@ export default function VerificationPage(){
       {data.canClaim?<Link className="text-teal-800 underline" to="/installer/leads">View local enquiries</Link>:
         <Link className="text-teal-800 underline" to="/installer/settings">Check subscription</Link>}
     </Card>
+    {data.admin && <Button as={Link} to="/installer/admin">Platform administration</Button>}
     {data.reviewer && <Queue/>}
     {["draft","changes_requested","rejected","expired"].includes(data.verification) &&
       <Application previous={data.latest?.details || {}} refresh={refresh}/>}

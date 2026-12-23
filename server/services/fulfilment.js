@@ -1,3 +1,4 @@
+import {checkFailure,monitorFailure} from "./administration.js";
 import {supabaseAdmin as db} from "../lib/supabase.js";
 import {makeReport} from "./report.js";
 import {paystack,planCode,verifyCharge,prices} from "./payments.js";
@@ -27,7 +28,9 @@ export async function settle(reference,renewal=false) {
     if(!row || row.amount!==prices.comparison) throw new AppError("Unknown comparison.",404);
     if(!row.paid_at){
       const tx=await paystack("transaction/verify/"+encodeURIComponent(reference));
-      verifyCharge({...row,product:"comparison",email:row.gs_consumers.email},tx,reference);
+      const order={...row,product:"comparison",email:row.gs_consumers.email};
+      await checkFailure(order,tx,reference);
+      verifyCharge(order,tx,reference);
       await read(table().update({paid_at:tx.paid_at}).eq("reference",reference).is("paid_at",null));
     }
     return "comparison";
@@ -41,6 +44,7 @@ export async function settle(reference,renewal=false) {
       .eq("customer_code",tx.customer.customer_code).not("paid_at","is",null)
       .order("paid_at",{ascending:false}).limit(1).maybeSingle());
   }
+  await checkFailure(order,tx,reference);
   verifyCharge(order,tx,reference);
   await read(db.rpc("gs_settle",{p_order:order.reference,p_reference:reference,
     p_amount:tx.amount,p_paid:tx.paid_at,p_customer:tx.customer.customer_code}));
@@ -76,6 +80,8 @@ export async function deliverNext() {
     stage="mark-delivered";
     await read(orders().update({delivered_at:new Date().toISOString()}).eq("reference",row.reference));
   } catch (cause) {
+    await monitorFailure(()=>orders().update({failure_stage:stage,failed_at:new Date().toISOString()})
+      .eq("reference",row.reference).eq("retry_at",row.retry_at).is("delivered_at",null));
     // Keep provider messages, addresses and assessment data out of production logs.
     throw Object.assign(new Error("Report delivery failed",{cause}),{stage});
   }

@@ -1,3 +1,4 @@
+import ComplaintForm from "./ComplaintForm";
 import {CustomerComparisons} from "./QuoteComparisons";
 import { useState,useEffect } from "react";
 import { Link,useLocation } from "react-router-dom";
@@ -116,6 +117,7 @@ function Guest({token}) {
         <button disabled={busy||!row.ready} className={button} onClick={()=>open(row.id)}>{row.ready?"Download PDF":"Preparing PDF…"}</button>
       </div>)}
     </section>}
+    {data?.support && <ComplaintForm api={billing} token={token}/>}
   </>;
 }
 

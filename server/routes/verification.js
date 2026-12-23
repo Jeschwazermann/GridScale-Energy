@@ -1,3 +1,4 @@
+import {adminEnabled,isAdmin} from "../services/administration.js";
 import {Router} from "express";
 import {randomUUID} from "node:crypto";
 import {requireAuth} from "../middleware/authMiddleware.js";
@@ -22,7 +23,7 @@ router.get("/",async(req,res)=>{
   const latest=await read(submissions().select("*").eq("workspace_id",req.user.id)
     .order("submitted_at",{ascending:false}).limit(1).maybeSingle());
   const status=workspaceStatus(workspace);
-  res.json({...status,until:workspace.verified_until,latest,reviewer:isReviewer(req.user.id)});
+  res.json({...status,until:workspace.verified_until,latest,admin:isAdmin(req.user),reviewer:isReviewer(req.user.id)});
 });
 router.post("/",async(req,res)=>{
   if(!req.user.email_confirmed_at) return res.status(403).json({error:"Confirm your email first."});
@@ -45,8 +46,12 @@ router.post("/",async(req,res)=>{
 router.use("/admin",(req,res,next)=>isReviewer(req.user.id)?next():res.sendStatus(403));
 router.get("/admin",async(req,res)=>{
   const status=req.query.status==="approved"?"approved":"submitted";
-  const rows=await read(submissions().select("*").eq("decision",status).neq("workspace_id",req.user.id)
-    .order("submitted_at",{ascending:true}).limit(100));
+  const page=Number(req.query.page || 0);
+  if(!Number.isInteger(page) || page<0 || page>1000000) return res.sendStatus(400);
+  const applications=adminEnabled()?db.from("gs_current_applications"):submissions();
+  let query=applications.select("id,workspace_id,details,decision,submitted_at").eq("decision",status).neq("workspace_id",req.user.id);
+  if(req.query.workspace) query=query.eq("workspace_id",req.query.workspace);
+  const rows=await read(query.order("submitted_at",{ascending:status==="submitted"}).order("id").range(page*25,page*25+24));
   res.json(rows);
 });
 router.get("/admin/:id/evidence",async(req,res)=>{
