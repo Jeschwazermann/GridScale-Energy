@@ -42,7 +42,7 @@ function ProfileCard({ profile, onEdit }) {
           </div>
         </div>
         <button
-          onClick={() => onEdit(profile.id)}
+          disabled={!onEdit} onClick={() => onEdit(profile.id)}
           className="text-gray-300 hover:text-teal-600 transition-colors shrink-0"
           title="Edit profile"
         >
@@ -109,10 +109,10 @@ function ProfileCard({ profile, onEdit }) {
 }
 
 
-export default function ProfileTab({ customer, assessments, profiles, profilesLoading, showBuilder, editProfileId, handleProfileSave, handleProfileCancel, handleOpenNewProfile, handleEditProfile }) {
+export default function ProfileTab({ readOnly, customer, assessments, profiles, profilesLoading, showBuilder, editProfileId, handleProfileSave, handleProfileCancel, handleOpenNewProfile, handleEditProfile }) {
   return (
     <>
-      {showBuilder ? (
+      {showBuilder && !readOnly ? (
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
           {/* Header strip — shows context and an escape hatch */}
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
@@ -156,7 +156,7 @@ export default function ProfileTab({ customer, assessments, profiles, profilesLo
               </p>
             </div>
             <button
-              onClick={handleOpenNewProfile}
+              disabled={readOnly} onClick={handleOpenNewProfile}
               className="inline-flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-all shrink-0"
             >
               <Plus size={13} /> Add profile
@@ -184,7 +184,7 @@ export default function ProfileTab({ customer, assessments, profiles, profilesLo
                 Use it to review daily demand and backup requirements.
               </p>
               <button
-                onClick={handleOpenNewProfile}
+                disabled={readOnly} onClick={handleOpenNewProfile}
                 className="inline-flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-all"
               >
                 <Plus size={14} /> Capture energy profile
@@ -199,7 +199,7 @@ export default function ProfileTab({ customer, assessments, profiles, profilesLo
                 <ProfileCard
                   key={profile.id}
                   profile={profile}
-                  onEdit={handleEditProfile}
+                  onEdit={readOnly?null:handleEditProfile}
                 />
               ))}
             </div>
@@ -208,7 +208,7 @@ export default function ProfileTab({ customer, assessments, profiles, profilesLo
           {/* Nudge toward assessment when profile exists but no assessment */}
           {!profilesLoading &&
             profiles.length > 0 &&
-            assessments.length === 0 && (
+            !readOnly && assessments.length === 0 && (
               <div className="bg-amber-50 border border-amber-100 rounded-xl px-5 py-4 flex items-start gap-3">
                 <Zap size={15} className="text-amber-600 shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">

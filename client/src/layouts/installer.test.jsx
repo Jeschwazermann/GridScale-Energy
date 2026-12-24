@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useOutletContext } from "react-router-dom"
 import InstallerLayout from "./installer";
 
 const { query, signOut } = vi.hoisted(() => ({ query: vi.fn(), signOut: vi.fn() }));
+vi.mock("../services/installerApi",()=>({fetchWorkspace:async()=>({data:{plan:"trial",expires:"2099-01-01"}})}));
 vi.mock("../lib/supabase", () => ({
   supabase: { from: () => ({ select: () => ({ is: query }) }) },
 }));

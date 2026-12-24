@@ -3,7 +3,7 @@ import { proposalApi } from "../../../services/installerApi";
 import { Button, Input } from "../ui";
 import { formatNaira } from "../../../utils/formatters";
 
-function Panel({quote, items, dirty, invalid, load}) {
+function Panel({readOnly,quote, items, dirty, invalid, load}) {
   const [packs,setPacks] = useState([]);
   const [history,setHistory] = useState([]);
   const [name,setName] = useState("");
@@ -51,6 +51,7 @@ function Panel({quote, items, dirty, invalid, load}) {
   }
   return <fieldset className="mt-4 min-w-0 space-y-4 text-sm" disabled={busy}>
     {message && <p role="status">{message}</p>}
+    <fieldset className="min-w-0 space-y-4" disabled={readOnly}>
     <p>Save the current line items and selling prices for reuse. Terms and customer details stay out of packages.</p>
     <Input label="Package name" value={name} maxLength={64} onChange={e=>setName(e.target.value)}/>
     <Button disabled={!name.trim() || name.trim()==="Standard" || !items.length || invalid} onClick={()=>changePack()}>Save as package</Button>
@@ -65,11 +66,12 @@ function Panel({quote, items, dirty, invalid, load}) {
         disabled={choices.length>=2 && !choices.includes(p.name)}
         onChange={e=>setChoices(e.target.checked?[...choices,p.name]:choices.filter(x=>x!==p.name))}/>Include as alternative</label>}
     </div>)}
+    </fieldset>
     {current && <>
       <h3 className="font-semibold">Customer proposal · v{current.revision}</h3>
       {current.decision ? <p>Response recorded. Save an edited quotation to issue a new version.</p> : <>
         <p>Share the saved quotation plus up to two complete packages under the same terms. Anyone with the link can respond once. Creating another link replaces the previous one.</p>
-        <Button disabled={dirty || !current.current_version || current.snapshot.updated_at !== quote.updated_at} onClick={()=>share(false)}>Create private link</Button>
+        <Button disabled={readOnly || dirty || !current.current_version || current.snapshot.updated_at !== quote.updated_at} onClick={()=>share(false)}>Create private link</Button>
         {current.expires_at && <button className="ml-3 text-red-800" type="button" onClick={()=>share(true)}>Revoke</button>}
         {link && <div className="space-y-2">
           <input className="ui-input" aria-label="Proposal link" readOnly value={link} onFocus={e=>e.target.select()}/>
@@ -85,7 +87,7 @@ function Panel({quote, items, dirty, invalid, load}) {
         {h.options?.map((option,i)=><details key={i}><summary>{option.name} · {formatNaira(option.total)} {i===h.selected_option?"✓ Accepted":""}</summary>
           {option.items.map((line,j)=><p key={j}>{line.quantity} × {line.description} · {formatNaira(line.unitPrice)}</p>)}</details>)}
         {h.response && <p className="break-words">Customer feedback · {h.response}</p>}
-        <button type="button" className="underline" onClick={()=>load(h.snapshot.line_items,h.snapshot)}>Restore to draft</button>
+        <button type="button" className="underline" disabled={readOnly} onClick={()=>load(h.snapshot.line_items,h.snapshot)}>Restore to draft</button>
       </details>)}
     </>}
     {dirty && <p>Save the quotation before sharing. Saving changes invalidates older links.</p>}

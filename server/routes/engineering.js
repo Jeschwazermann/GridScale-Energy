@@ -1,10 +1,11 @@
+import {requireWriteAccess} from "../middleware/workspaceAccess.js";
 import { Router } from "express";
 import { requireAuth } from "../middleware/authMiddleware.js";
 import { catalogue, calculateScenario } from "../services/engineering.js";
 import { supabaseAdmin, supabaseForUser } from "../lib/supabase.js";
 
 const router = Router();
-router.use(requireAuth);
+router.use(requireAuth,requireWriteAccess);
 router.get("/", (_, res) => res.json(catalogue));
 router.get("/scenarios", async (req, res) => {
   const {data,error} = await supabaseForUser(req.token).from("engineering_scenarios")

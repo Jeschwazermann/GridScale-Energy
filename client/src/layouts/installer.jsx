@@ -1,3 +1,5 @@
+import {useWorkspaceAccess} from "../hooks/useWorkspaceAccess";
+import AccessBanner from "../components/installer/AccessBanner";
 import { Suspense, useEffect, useReducer, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Sidebar from "../components/installer/Sidebar";
@@ -10,6 +12,7 @@ import { useAuth } from "../contexts/useAuth";
 export default function InstallerLayout() {
   const { pathname } = useLocation();
   const { user } = useAuth();
+  const access=useWorkspaceAccess(user.id);
   const [count, setCount] = useState(null);
   const [revision, refreshLeads] = useReducer((n) => n + 1, 0);
 
@@ -68,9 +71,12 @@ export default function InstallerLayout() {
       </div>
       <Topbar count={count} />
       <main id="workspace" tabIndex={-1} className="scroll-mt-20 px-4 pt-6 pb-28 md:px-8 md:py-8">
+        <AccessBanner access={access}/>
         <ErrorBoundary key={pathname}>
           <Suspense fallback={<p role="status">Loading workspace…</p>}>
-            <Outlet context={{ refreshLeads }} />
+            {access.readOnly && /^\/installer\/new-assessment\/?$/i.test(pathname)
+              ? <p>{access.pending?"Checking workspace…":"New assessments require active access."}</p>
+              : <Outlet context={{ refreshLeads,readOnly:access.readOnly,access }} />}
           </Suspense>
         </ErrorBoundary>
       </main>

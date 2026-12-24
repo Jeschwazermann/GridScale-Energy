@@ -7,7 +7,7 @@ import { Button, Input } from "../ui";
 const blank = {sku:"", description:"", cost:"", price:""};
 const template = "sku,description,cost,price\nPV550,550Wp solar panel,90000,110000\n";
 
-function Editor({onAdd}) {
+function Editor({onAdd,readOnly}) {
   const [rows,setRows] = useState([]);
   const [draft,setDraft] = useState(blank);
   const [editing,setEditing] = useState(false);
@@ -78,14 +78,14 @@ function Editor({onAdd}) {
             <strong>{row.description}</strong>
             <p className="ui-caption">{row.sku} · Cost {formatNaira(row.cost)} · {margin(row.cost,row.price)}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          {readOnly?<span>{formatNaira(row.price)}</span>:<div className="flex flex-wrap items-center gap-3">
             <button type="button" className="text-sm underline" onClick={()=>{setDraft(row); setEditing(true); setMessage("");}}>Edit</button>
             <Button onClick={()=>onAdd(row.description,Number(row.price))}>Add · {formatNaira(row.price)}</Button>
-          </div>
+          </div>}
         </div>)}
         {!matches.length && <p className="ui-caption">{rows.length ? "No matching equipment." : "Save your first product below."}</p>}
       </div>
-      <form className="space-y-3 rounded-xl bg-slate-50 p-4" onSubmit={e=>{e.preventDefault(); change([draft]);}}>
+      {!readOnly && <><form className="space-y-3 rounded-xl bg-slate-50 p-4" onSubmit={e=>{e.preventDefault(); change([draft]);}}>
         <h3 className="font-semibold">{editing ? "Edit equipment" : "New equipment"}</h3>
         <div className="grid gap-3 sm:grid-cols-2">
           {Object.entries({sku:"SKU", description:"Brand, model and specifications",cost:"Supplier cost (₦)",price:"Selling price (₦)"}).map(([key,label])=>
@@ -109,17 +109,17 @@ function Editor({onAdd}) {
         <a className="text-teal-800 underline" download="equipment.csv" href={"data:text/csv;charset=utf-8,"+encodeURIComponent(template)}>Download example CSV</a>
         <input className="my-3 block w-full" type="file" aria-label="Equipment CSV" accept=".csv" onChange={e=>{preview(e.target.files[0]); e.target.value="";}} />
         {batch.length>0 && <Button onClick={()=>change(batch)}>Import {batch.length} rows · replace {batch.filter(r=>existing.has(r.sku.trim().toUpperCase())).length} existing</Button>}
-      </details>
+      </details></>}
     </fieldset>}
   </div>;
 }
 
-export default function PriceBook({onAdd}) {
+export default function PriceBook({onAdd,readOnly}) {
   const [open,setOpen] = useState(false);
   return <div className="mb-4 rounded-xl border border-teal-200 p-4">
     <button type="button" aria-expanded={open} className="font-semibold text-teal-800" onClick={()=>setOpen(!open)}>
       {open ? "Close my catalogue" : "My equipment catalogue"}
     </button>
-    {open && <Editor onAdd={onAdd}/>}
+    {open && <Editor onAdd={onAdd} readOnly={readOnly}/>}
   </div>;
 }

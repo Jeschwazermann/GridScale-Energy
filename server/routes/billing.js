@@ -1,3 +1,4 @@
+import {subscriptionMode,subscriptionEvent,billingMode,recordMode,renewalStatus} from "../services/subscriptions.js";
 import {adminEnabled,recordInvoiceFailure} from "../services/administration.js";
 import comparisons from "./comparisons.js";
 import {Router} from "express";
@@ -22,7 +23,14 @@ router.use((req,res,next)=>{
 router.post("/webhook",async(req,res)=>{
   if(!req.rawBody || !signatureValid(req.rawBody,req.headers)) return res.sendStatus(401);
   if(req.body?.event==="charge.success") await settle(req.body.data?.reference,true);
-  if(req.body?.event==="invoice.payment_failed" && adminEnabled()) await recordInvoiceFailure(req.body.data);
+  await subscriptionEvent(req.body?.event,req.body?.data);
+  if(req.body?.event==="invoice.payment_failed" && adminEnabled()){
+    const data=req.body.data;
+    if(data?.domain && data.domain!==billingMode()) return res.sendStatus(200);
+    await recordInvoiceFailure(data);
+    if(typeof data?.invoice_code==="string" && data.invoice_code.length<=150)
+      await recordMode(data.invoice_code,billingMode());
+  }
   res.sendStatus(200);
 });
 router.post("/verify",async(req,res)=>res.json({product:await settle(req.body?.reference)}));
@@ -126,6 +134,7 @@ router.post("/reports/checkout",async(req,res)=>{
     product:"report",amount:prices.report,consumer_id:consumer.id,snapshot:link.snapshot}));
 });
 router.use(requireAuth);
+router.get("/renewal",async(req,res)=>res.json({status:await renewalStatus(req.user.id)}));
 router.get("/history",async(req,res)=>{
   const rows=await read(orders().select("product,gs_charges(reference,amount,paid_at)").eq("workspace_id",req.user.id));
   res.json(rows.flatMap(o=>o.gs_charges.map(c=>({...c,product:o.product}))).sort((a,b)=>Date.parse(b.paid_at)-Date.parse(a.paid_at)));
@@ -134,6 +143,7 @@ router.post("/subscribe",async(req,res)=>{
   const product=req.body?.product;
   if(!["solo","team"].includes(product) || !req.user.email_confirmed_at) return res.sendStatus(400);
   if(product==="team" && process.env.TEAM_BILLING!=="true") return res.sendStatus(503);
+  subscriptionMode();
   const plan_code=process.env["PAYSTACK_"+product.toUpperCase()+"_PLAN"];
   if(!plan_code) return res.sendStatus(503);
   const workspace=await read(db.from("gs_workspaces").select("*").eq("id",req.user.id).single());
@@ -142,7 +152,7 @@ router.post("/subscribe",async(req,res)=>{
   if(plan.interval!=="monthly" || plan.currency!=="NGN" || plan.amount!==prices[product]) return res.sendStatus(503);
   const pending=await read(orders().select("*").eq("workspace_id",req.user.id).is("paid_at",null)
     .gt("created_at",ago(1800000)).order("created_at",{ascending:false}).limit(1).maybeSingle());
-  if(pending && pending.product!==product) throw new AppError("Another checkout is open. Please wait 30 minutes.",409);
+  if(pending && (pending.product!==product || pending.plan_code!==plan_code)) throw new AppError("Another checkout is open. Please wait 30 minutes.",409);
   res.json(await initialize(pending ?? {reference:"gs-"+randomUUID(),workspace_id:req.user.id,
     email:req.user.email.toLowerCase(),product,amount:prices[product],plan_code}));
 });

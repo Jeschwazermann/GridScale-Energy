@@ -42,3 +42,14 @@ if(process.env.COMPARISONS_ENABLED==="true" && process.env.BILLING_ENABLED==="tr
   }
   checkComparisons();
 }
+
+if(process.env.TRIAL_REMINDERS_ENABLED==="true" && process.env.BILLING_ENABLED==="true" &&
+    process.env.CLIENT_URL && process.env.REPORT_FROM && process.env.RESEND_API_KEY){
+  const {remindTrial}=await import("./services/fulfilment.js");
+  async function reminders(){
+    try{await remindTrial();}
+    catch{console.error("Trial reminder unavailable. Retrying.");}
+    finally{setTimeout(reminders,30000).unref();}
+  }
+  reminders();
+}

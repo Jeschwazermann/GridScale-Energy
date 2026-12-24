@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useOutletContext } from "react-router-dom";
 import { ArrowLeft, AlertCircle, Loader } from "lucide-react";
 import { Tabs } from "../../components/installer/ui";
 import CustomerHeader from "../../components/installer/customers/CustomerHeader";
@@ -14,6 +14,7 @@ import { fetchSizing } from "../../services/installerApi";
 import { computeCashflow, computeScenarios } from "../../services/installerApi";
 
 export default function CustomerDetail() {
+  const readOnly=useOutletContext()?.readOnly;
   const { id } = useParams();
   const { user } = useAuth();
 
@@ -139,7 +140,7 @@ export default function CustomerDetail() {
   const displaySizing = frozenSizing ?? sizing;
 
   useEffect(() => {
-    if (activeTab !== "sizing") return;
+    if (readOnly || activeTab !== "sizing") return;
     if (!effectiveDailyKWh) return;
     if (frozenSizing) return;
 
@@ -191,6 +192,7 @@ export default function CustomerDetail() {
       cancelled = true;
     };
   }, [
+    readOnly,
     activeTab,
     effectiveDailyKWh,
     frozenSizing,
@@ -219,7 +221,7 @@ export default function CustomerDetail() {
    Only triggers when the sizing tab is active, sizing is available,
    and no frozen result exists on the current assessment.           */
   useEffect(() => {
-    if (activeTab !== "sizing") return;
+    if (readOnly || activeTab !== "sizing") return;
     if (!selectedAssessment?.id) return;
     if (!displaySizing) return; // wait until sizing exists
     if (!user?.id) return;
@@ -290,6 +292,7 @@ export default function CustomerDetail() {
       cancelled = true;
     };
   }, [
+    readOnly,
     activeTab,
     selectedAssessment?.id,
     frozenCashflow,
@@ -364,7 +367,7 @@ export default function CustomerDetail() {
           <ArrowLeft size={15} /> Back to Customers
         </Link>
 
-        <CustomerHeader customer={customer} onEdit={() => setShowEditModal(true)}
+        <CustomerHeader readOnly={readOnly} customer={customer} onEdit={() => setShowEditModal(true)}
           onStatus={(status) => setCustomer((prev) => ({ ...prev, status }))}
           assessments={assessments} index={selectedIdx} sizing={displaySizing}
           onSelect={(index) => {
@@ -389,17 +392,17 @@ export default function CustomerDetail() {
               displayCashflow={displayCashflow} cashflowScenarios={cashflowScenarios} />
           ) },
           { id: "profile", label: "Energy profile", content: (
-            <ProfileTab customer={customer} assessments={assessments} profiles={profiles}
+            <ProfileTab readOnly={readOnly} customer={customer} assessments={assessments} profiles={profiles}
               profilesLoading={profilesLoading} showBuilder={showBuilder} editProfileId={editProfileId}
               handleProfileSave={handleProfileSave} handleProfileCancel={handleProfileCancel}
               handleOpenNewProfile={handleOpenNewProfile} handleEditProfile={handleEditProfile} />
           ) },
           { id: "quotation", label: "Quotation", content: (
-            <QuotationTab customer={customer} assessment={selectedAssessment} />
+            <QuotationTab readOnly={readOnly} customer={customer} assessment={selectedAssessment} />
           ) },
         ]} />
       </div>
-      {showEditModal && (
+      {!readOnly && showEditModal && (
         <CustomerForm customer={customer} onClose={() => setShowEditModal(false)}
           onSaved={(updated) => setCustomer((prev) => ({ ...prev, ...updated }))} />
       )}

@@ -1,3 +1,4 @@
+import {useOutletContext} from "react-router-dom";
 import { useEffect, useState } from "react";
 import { engineeringTools, engineeringHistory, runEngineering } from "../../services/installerApi";
 import { Button, Input } from "../../components/installer/ui";
@@ -5,6 +6,7 @@ import { Button, Input } from "../../components/installer/ui";
 const number = new Intl.NumberFormat("en-NG", { maximumSignificantDigits: 6 });
 
 function Calculator({ tool }) {
+  const readOnly=useOutletContext()?.readOnly;
   const [inputs, setInputs] = useState(() => tool.fields.map(field => field[1]));
   const [result, setResult] = useState(null);
   const [history, setHistory] = useState([]);
@@ -40,7 +42,7 @@ function Calculator({ tool }) {
     <form className="rounded-2xl border border-slate-200 bg-white p-5" onSubmit={event => {event.preventDefault(); run(false);}}>
       <h2 className="text-xl font-semibold">{tool.title}</h2>
       <p className="my-3 text-sm text-slate-600">{tool.assumption}</p>
-      <fieldset disabled={busy} className="grid gap-4">
+      <fieldset disabled={busy || readOnly} className="grid gap-4">
         {tool.fields.map(([label,,min,max], i) =>
           <Input key={label} label={label} type="number" required min={min} max={max} step="any"
             value={inputs[i]} onChange={event => {
@@ -72,8 +74,8 @@ function Calculator({ tool }) {
           </tr>)}</tbody>
         </table>
         <Input label="Scenario name" maxLength={80} value={name} onChange={e => setName(e.target.value)} />
-        <Button disabled={busy || !name.trim()} onClick={() => run(true)}>Save scenario</Button>
-      </> : <p className="rounded-xl bg-teal-50 p-4 text-sm">Adjust the example inputs and calculate to see your estimates here.</p>}
+        <Button disabled={readOnly || busy || !name.trim()} onClick={() => run(true)}>Save scenario</Button>
+      </> : <p className="rounded-xl bg-teal-50 p-4 text-sm">{readOnly?"Select a saved scenario to review its results.":"Adjust the example inputs and calculate to see your estimates here."}</p>}
     </section>
   </div>;
 }

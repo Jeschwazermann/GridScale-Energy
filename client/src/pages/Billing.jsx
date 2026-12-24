@@ -3,7 +3,7 @@ import {CustomerComparisons} from "./QuoteComparisons";
 import { useState,useEffect } from "react";
 import { Link,useLocation } from "react-router-dom";
 import axios from "axios";
-import { billingHistory,subscribe } from "../services/installerApi";
+import { billingHistory,subscribe,renewalStatus } from "../services/installerApi";
 
 const comparisons=import.meta.env.VITE_COMPARISONS_ENABLED==="true";
 const billing=axios.create({baseURL:import.meta.env.VITE_API_URL});
@@ -146,8 +146,14 @@ export default function BillingPage(){
   </main>;
 }
 
-export function Plans({active}){
+export function Plans({active,checkoutEnabled,test}){
   const [history,setHistory]=useState([]);
+  const [renewal,setRenewal]=useState(null);
+  useEffect(()=>{
+    let current=true;
+    renewalStatus().then(({data})=>{if(current)setRenewal(data.status);}).catch(()=>{if(current)setRenewal("unknown");});
+    return ()=>{current=false;};
+  },[]);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
   useEffect(()=>{billingHistory().then(r=>setHistory(r.data)).catch(()=>setNotice("Billing history unavailable."));},[]);
@@ -159,7 +165,15 @@ export function Plans({active}){
   return <section className="space-y-3 rounded-xl bg-white p-5">
     <h2 className="ui-title">Monthly billing</h2>
     <p>Your 14-day trial requires no card. Paid plans start immediately and renew automatically each month. Manage renewals through your Paystack subscription emails.</p>
-    {!active && <div className="flex flex-wrap gap-3">
+    {renewal && <p role="status" className="rounded-xl bg-amber-50 p-3">{{
+      non_renewing:"Automatic renewal is off. Access continues through the paid period.",
+      cancelled:"Paystack marked this subscription cancelled. Any remaining paid time is still available.",
+      failed:"Your last renewal failed. Check your payment method in Paystack. Access ends at the paid-through date.",
+      unknown:"Renewal status is unavailable. Check your Paystack subscription email.",
+    }[renewal]}</p>}
+    {test && <p role="status">Test checkout only. Use Paystack test credentials.</p>}
+    {!active && !checkoutEnabled && <p>Subscription checkout is currently unavailable. Contact GridScale for access.</p>}
+    {!active && checkoutEnabled && <div className="flex flex-wrap gap-3">
       <button disabled={busy} className={button} onClick={()=>start("solo")}>Solo · ₦3,000/month</button>
       {import.meta.env.VITE_TEAM_BILLING==="true" && <button disabled={busy} className={button} onClick={()=>start("team")}>Team · ₦10,000/month</button>}
     </div>}

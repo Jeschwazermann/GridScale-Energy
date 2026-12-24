@@ -1,3 +1,4 @@
+import {workspaceStatus} from "../services/workspace.js";
 import {Router} from "express";
 import {supabaseAdmin as db} from "../lib/supabase.js";
 import {requireAuth} from "../middleware/authMiddleware.js";
@@ -16,7 +17,7 @@ router.use((req,res,next)=>{
 
 router.get("/",async(req,res)=>{
   const summary=await read(db.rpc("gs_admin_overview"));
-  const mrr=summary.plans.solo*prices.solo+summary.plans.team*prices.team;
+  const mrr=(summary.plans.liveSolo ?? 0)*prices.solo+(summary.plans.liveTeam ?? 0)*prices.team;
   res.json({...summary,mrr,reviewer:isReviewer(req.user.id)});
 });
 
@@ -27,11 +28,15 @@ router.post("/records",async(req,res)=>{
     return res.sendStatus(400);
   let query;
   switch(section){
+    case "access":
+      query=db.from("gs_access_accounts").select("id,email,plan,paid_until,trial_started_at,trial_extended_until,complimentary_until,verification,verified_until")
+        .order("email").order("id");
+      break;
     case "customers":
       query=db.from("gs_consumers").select("id,name,email").order("email").order("id");
       break;
     case "transactions":
-      query=db.from("gs_admin_transactions").select("reference,amount,occurred_at,email,product,status,renewal")
+      query=db.from("gs_classified_transactions").select("reference,amount,occurred_at,email,product,status,renewal,mode")
         .order("occurred_at",{ascending:false}).order("reference");
       if(consumer!==undefined){
         if(typeof consumer!=="string" || !uuid.test(consumer)) return res.sendStatus(400);
@@ -58,7 +63,23 @@ router.post("/records",async(req,res)=>{
     query=query.eq(field,field==="email"?search.trim().toLowerCase():search.trim());
   }
   const rows=await read(query.range(page*pageSize,(page+1)*pageSize));
-  res.json({rows:rows.slice(0,pageSize),more:rows.length>pageSize});
+  const items=rows.slice(0,pageSize);
+  res.json({rows:section==="access"?items.map(row=>({
+    id:row.id,email:row.email,...workspaceStatus(row),
+    grantable:row.id!==req.user.id && row.verification!=="suspended" && !(Date.parse(row.paid_until)>Date.now()),
+    trialEligible:!row.plan && !!row.trial_started_at && !(Date.parse(row.complimentary_until)>Date.now()),
+  })):items,more:rows.length>pageSize});
+});
+
+router.post("/access/:id",async(req,res)=>{
+  const {kind,days,reason}=req.body??{};
+  if(!uuid.test(req.params.id) || req.params.id===req.user.id || !["trial","complimentary"].includes(kind)
+    || !Number.isInteger(days) || days<1 || days>(kind==="trial"?30:365)
+    || typeof reason!=="string" || reason.trim().length<3 || reason.length>500) return res.sendStatus(400);
+  const until=await read(db.rpc("gs_grant_access",{p_owner:req.params.id,p_actor:req.user.id,
+    p_kind:kind,p_days:days,p_reason:reason.trim()}));
+  if(!until) return res.status(409).json({error:"This workspace is ineligible. Refresh its status."});
+  res.json({until});
 });
 
 router.post("/complaints/:id/resolve",async(req,res)=>{

@@ -2,7 +2,7 @@ import { billOfQuantities } from "../../components/installer/quotations/quantiti
 import ProposalTools from "../../components/installer/quotations/ProposalTools";
 import PriceBook from "../../components/installer/quotations/PriceBook";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useOutletContext } from "react-router-dom";
 import { ArrowLeft, Download, Save, Sparkles } from "lucide-react";
 import { Button, Card, EmptyState, ErrorState, Input, PageHeader, Skeleton } from "../../components/installer/ui";
 import Catalogue from "../../components/installer/quotations/Catalogue";
@@ -32,6 +32,7 @@ const parsePanelWattage = (description = "") => {
 };
 
 const QuotationBuilderPage = () => {
+  const readOnly=useOutletContext()?.readOnly;
   const { id } = useParams();
   const requestedId = useLocation().state?.assessmentId;
   const drafts = useRef(new Map());
@@ -137,7 +138,7 @@ const QuotationBuilderPage = () => {
 
   useEffect(() => {
     if (!selectedAssessment) return;
-    if (frozenSizing) return;
+    if (readOnly || frozenSizing) return;
 
     const assessmentResult =
       selectedAssessment.result ?? selectedAssessment.results ?? null;
@@ -183,6 +184,7 @@ const QuotationBuilderPage = () => {
     };
   }, [
     selectedAssessment,
+    readOnly,
     frozenSizing,
     customer?.address,
     customer?.lga,
@@ -340,9 +342,10 @@ const QuotationBuilderPage = () => {
             ))}
           </select>
         )} />
+      {readOnly && <PriceBook readOnly/>}
       {!selectedAssessment ? <Card><EmptyState title="Run an assessment first" /></Card> : (
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
-          <fieldset disabled={busy} className="min-w-0 space-y-5">
+          <fieldset disabled={busy || readOnly} className="min-w-0 space-y-5">
             <Card>
               {displaySizing && (!lineItems.length || prefilled) && (
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-teal-50 p-4">
@@ -354,7 +357,7 @@ const QuotationBuilderPage = () => {
                 </div>
               )}
               {prefilled && <p className="ui-caption mb-3">{pricingHint}</p>}
-              <PriceBook onAdd={handleCatalogueAdd} />
+              {!readOnly && <PriceBook onAdd={handleCatalogueAdd} />}
               <Catalogue onAdd={handleCatalogueAdd} onCustom={handleAddCustom} />
             </Card>
             <Card>
@@ -386,13 +389,13 @@ const QuotationBuilderPage = () => {
             {invalid && <p role="alert" className="text-sm text-red-800">Enter a description, whole quantity above zero and nonnegative unit price for every item.</p>}
             {lineItems.some((item) => Number(item.unitPrice) === 0) && <p className="text-sm text-amber-900">Some items have a zero price. Check them before saving.</p>}
             {actionError && <ErrorState>{actionError}</ErrorState>}
-            <Button className="w-full" onClick={saveQuotation} disabled={busy || invalid || !lineItems.length || !dirty}>
+            <Button className="w-full" onClick={saveQuotation} disabled={readOnly || busy || invalid || !lineItems.length || !dirty}>
               <Save size={16} />{savingQuote ? "Saving…" : quotation?.id ? "Update quotation" : "Save quotation"}
             </Button>
             <Button variant="secondary" className="w-full" disabled={busy || dirty || !quotation?.id} onClick={download}>
               <Download size={16} />{downloading ? "Preparing PDF…" : "Download PDF"}
             </Button>
-            <ProposalTools key={selectedAssessment.id} quote={quotation} items={lineItems} dirty={dirty} invalid={invalid}
+            <ProposalTools readOnly={readOnly} key={selectedAssessment.id} quote={quotation} items={lineItems} dirty={dirty} invalid={invalid}
               load={(lines,snapshot)=>{
                 if (lineItems.length && !window.confirm("Replace the current draft with these items?")) return;
                 setLineItems(lines.map(i=>({...emptyItem(i.description),quantity:i.quantity,unitPrice:i.unitPrice})));

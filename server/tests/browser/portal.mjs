@@ -43,6 +43,7 @@ const customer = { id: "c", name: "Ife Adeyemi", phone: "08000000000", state: "L
 const lead = { ...customer, id: "l", name: "Sam Bello", status: "new", calculator_result: results };
 const tables = { customers: [customer], gs_market_leads: [lead], assessments: [assessment], quotations: [], consumption_profiles: [] };
 const failures = [];
+let workspace={plan:"trial",expires:new Date(Date.now()+13*86400000).toISOString(),verification:"draft",seats:1,checkoutEnabled:true};
 const browser = await puppeteer.launch({ headless: "shell" });
 const page = await browser.newPage();
 page.setDefaultTimeout(8000);
@@ -61,6 +62,9 @@ page.on("request", async (request) => {
     if (rows) return json(request.headers().accept?.includes("object") ? rows[0] : rows,
       { "content-range": `0-0/${rows.length}` });
   }
+  if (path === "/api/installer/workspace") return json(workspace);
+  if (path === "/api/billing/renewal") return json({status:"failed"});
+  if (path === "/api/billing/history") return json([]);
   if (path === "/api/admin") return json({
     reviewer:true, gross:300000, month:300000, mrr:0, subscriptions:0, reports:300000, comparisons:0,
     complaints:0, review:0, failures:0, deliveries:0, unconfirmed:1,
@@ -138,7 +142,7 @@ async function checkAdmin() {
     await page.type('[name="email"]', user.email);
     await page.type('[name="password"]', "fixture-only");
     await page.click('button[type="submit"]');
-    await wait("Gross payments");
+    await wait("Live gross payments");
     assert.equal(new URL(page.url()).pathname, "/admin");
     assert.equal(await page.$(".portal-tabs"),null);
     await check("admin");
@@ -149,6 +153,32 @@ async function checkAdmin() {
     await visit("/admin/transactions?status=failed", "No matching records");
     assert.equal(await page.$eval("select",el=>el.value),"failed");
     await check("admin-transactions");
+}
+
+async function checkSubscriptions() {
+  await visit("/installer/customers","Welcome back");
+  await page.type('[name="email"]',user.email);
+  await page.type('[name="password"]',"fixture-only");
+  await page.click('button[type="submit"]');
+  await wait("days remaining");
+  await wait(customer.name);
+  await wait("Add customer");
+  await check("trial");
+  workspace={...workspace,plan:"inactive",expires:null};
+  await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+  await wait("Read-only workspace");
+  assert.equal(await page.$eval('select[aria-label^="Status for"]',el=>el.disabled),true);
+  assert(!await page.evaluate(()=>document.body.innerText.includes("Add customer")));
+  await check("expired");
+  await visit("/installer/new-assessment","New assessments require active access");
+  await click("View plans");
+  await wait("Your last renewal failed");
+  await check("renew");
+  workspace={...workspace,plan:"solo",expires:new Date(Date.now()+30*86400000).toISOString()};
+  await visit("/installer/customers","Add customer");
+  await wait(customer.name);
+  assert.equal(await page.$eval('select[aria-label^="Status for"]',el=>el.disabled),false);
+  console.log("Verified paid workspace reactivation");
 }
 
 async function checkPortal() {
@@ -238,6 +268,7 @@ async function checkPortal() {
 try {
   await mkdir(join(root, "screens"), { recursive: true });
   if (process.argv.includes("--admin")) await checkAdmin();
+  else if (process.argv.includes("--subscriptions")) await checkSubscriptions();
   else await checkPortal();
   assert.deepEqual(failures, []);
 } catch (error) {

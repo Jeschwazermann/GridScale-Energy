@@ -4,7 +4,7 @@ import { formatCapacity, formatDate, formatEnergy, formatNaira } from "../../../
 import { Button, Card } from "../ui";
 import CustomerStatus from "./CustomerStatus";
 
-export default function CustomerHeader({ customer, onEdit, onStatus, assessments, index, onSelect, sizing }) {
+export default function CustomerHeader({ readOnly, customer, onEdit, onStatus, assessments, index, onSelect, sizing }) {
   const selected = assessments[index];
   const result = selected?.result ?? selected?.results;
   const metrics = [
@@ -22,20 +22,20 @@ export default function CustomerHeader({ customer, onEdit, onStatus, assessments
             <CustomerStatus customer={customer} onSaved={onStatus} />
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        {!readOnly && <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={onEdit}><Pencil size={15} />Edit</Button>
           <Button as={Link} to="/installer/new-assessment"
             state={{ customerId: customer.id, customerName: customer.name }}>
             <Plus size={16} />New assessment
           </Button>
-        </div>
+        </div>}
       </div>
       <div className="flex flex-wrap gap-x-5 gap-y-3 text-gray-500">
         {customer.phone && <a className="flex items-center gap-2 hover:underline" href={`tel:${customer.phone}`}><Phone size={15} />{customer.phone}</a>}
         {customer.email && <a className="flex items-center gap-2 wrap-anywhere hover:underline" href={`mailto:${customer.email}`}><Mail size={15} />{customer.email}</a>}
         {customer.state
           ? <span className="flex items-center gap-2 wrap-anywhere"><MapPin size={15} />{[customer.address, customer.lga, customer.state].filter(Boolean).join(", ")}</span>
-          : <button onClick={onEdit} className="text-teal-700">Add location for sizing</button>}
+          : !readOnly && <button onClick={onEdit} className="text-teal-700">Add location for sizing</button>}
       </div>
       {customer.notes && <p className="wrap-anywhere text-gray-500">{customer.notes}</p>}
       {selected && (

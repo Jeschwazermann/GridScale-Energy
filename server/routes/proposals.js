@@ -1,3 +1,4 @@
+import {requireWriteAccess} from "../middleware/workspaceAccess.js";
 import { Router } from "express";
 import { randomBytes, createHash } from "node:crypto";
 import { supabaseAdmin } from "../lib/supabase.js";
@@ -37,6 +38,8 @@ router.post("/view", async (req,res) => {
 });
 
 router.use(requireAuth);
+router.use((req,res,next)=>req.method==="POST" && req.body?.revoke===true
+  ?next():requireWriteAccess(req,res,next));
 router.get("/packages", async (req,res) => {
   res.json(await read(packages().select("name,items").eq("owner_id",req.user.id).order("name")));
 });

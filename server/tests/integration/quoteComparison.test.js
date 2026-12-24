@@ -27,12 +27,13 @@ it("does not initiate payments or share details on ineligible requests",async()=
 it("settles only a verified comparison payment and handles callback replay",async()=>{
   vi.stubEnv("PAYSTACK_SECRET_KEY","sk_test_fake");
   const row={reference:"cmp-sample",amount:100000,gs_consumers:{email:"buyer@example.org"}};
-  const tx={customer:{email:row.gs_consumers.email,customer_code:"CUS_A"},currency:"NGN",paid_at:"2026-12-23",reference:row.reference,status:"success"};
+  const tx={domain:"test",customer:{email:row.gs_consumers.email,customer_code:"CUS_A"},currency:"NGN",paid_at:"2026-12-23",reference:row.reference,status:"success"};
   const reply=amount=>({ok:true,json:async()=>({status:true,data:{...tx,amount}})});
   const fetch=vi.fn().mockResolvedValueOnce(reply(1)).mockResolvedValueOnce(reply(row.amount));
   vi.stubGlobal("fetch",fetch);
   db.from.mockImplementation(()=>({
     select(){return this;},eq(){return this;},maybeSingle(){return {data:row};},
+    upsert(){return {data:null};},
     update(patch){this.patch=patch;return this;},
     is(){Object.assign(row,this.patch);return {data:null};},
   }));

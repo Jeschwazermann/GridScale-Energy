@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import { ArrowUpRight, Plus, Search, UserPlus } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../contexts/useAuth";
@@ -53,6 +53,7 @@ function CustomerRow({ customer, onStatus }) {
 }
 
 export default function CustomerList() {
+  const readOnly=useOutletContext()?.readOnly;
   const { user } = useAuth();
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -108,7 +109,7 @@ export default function CustomerList() {
   return (
     <div className="mx-auto max-w-7xl space-y-5">
       <PageHeader title="Customers" description={loading || failed ? undefined : `${customers.length} customer records`}
-        action={<div className="flex flex-wrap gap-2">
+        action={!readOnly && <div className="flex flex-wrap gap-2">
           <Button as={Link} variant="secondary" to="/installer/new-assessment"><Plus size={16} />New assessment</Button>
           <Button disabled={loading || failed} onClick={() => setAdding(true)}><UserPlus size={16} />Add customer</Button>
         </div>} />
@@ -145,7 +146,7 @@ export default function CustomerList() {
           {!rows.length ? (
             <EmptyState title={customers.length ? "No matching customers" : "No customers yet"}
               action={customers.length ? <Button variant="secondary" onClick={reset}>Clear filters</Button>
-                : <Button onClick={() => setAdding(true)}>Create your first customer</Button>} />
+                : !readOnly && <Button onClick={() => setAdding(true)}>Create your first customer</Button>} />
           ) : (
             <>
               <div className="hidden grid-cols-[2fr_1fr_1fr_1fr_1fr_18px] gap-4 border-y border-gray-100 py-3 text-xs font-medium text-gray-500 xl:grid">
@@ -169,7 +170,7 @@ export default function CustomerList() {
           )}
         </Card>
       )}
-      {adding && <CustomerForm onClose={() => setAdding(false)} onSaved={(row) => {
+      {!readOnly && adding && <CustomerForm onClose={() => setAdding(false)} onSaved={(row) => {
         reset();
         setSort("newest");
         setCustomers((prev) => [row, ...prev]);

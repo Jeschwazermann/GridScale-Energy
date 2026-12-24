@@ -1,3 +1,4 @@
+import {useOutletContext} from "react-router-dom";
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { customerStatuses } from "../../../constants/customerStatuses";
@@ -5,6 +6,7 @@ import { supabase } from "../../../lib/supabase";
 import { useAuth } from "../../../contexts/useAuth";
 
 export default function CustomerStatus({ customer, onSaved }) {
+  const readOnly=useOutletContext()?.readOnly;
   const { user } = useAuth();
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -30,7 +32,7 @@ export default function CustomerStatus({ customer, onSaved }) {
     <div>
       <div className={`relative inline-flex items-center rounded-full ${status?.style ?? "bg-gray-100"}`}>
         <select aria-label={`Status for ${customer.name}`} value={customer.status ?? "new"}
-          disabled={saving} onChange={(event) => update(event.target.value)}
+          disabled={readOnly || saving} onChange={(event) => update(event.target.value)}
           className="cursor-pointer appearance-none rounded-full py-2 pr-8 pl-3 text-xs font-semibold disabled:opacity-60">
           {customerStatuses.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
         </select>

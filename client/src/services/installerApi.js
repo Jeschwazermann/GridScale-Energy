@@ -108,6 +108,7 @@ export const proposalApi = {
 };
 
 export const subscribe = product => api.post("/api/billing/subscribe",{product});
+export const renewalStatus = () => api.get("/api/billing/renewal");
 export const billingHistory = () => api.get("/api/billing/history");
 
 export const verificationApi = {
@@ -133,5 +134,6 @@ export const bidApi={
 export const adminApi={
   overview:()=>api.get("/api/admin"),
   records:params=>api.post("/api/admin/records",params),
+  grant:(id,body)=>api.post("/api/admin/access/"+id,body),
   resolve:(id,resolution)=>api.post("/api/admin/complaints/"+id+"/resolve",{resolution}),
 };

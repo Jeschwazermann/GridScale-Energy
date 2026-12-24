@@ -4,7 +4,7 @@ import {MemoryRouter,Route,Routes} from "react-router-dom";
 import AdminPage from "./AdminPage";
 import ComplaintForm from "../ComplaintForm";
 
-const adminApi=vi.hoisted(()=>({overview:vi.fn(),records:vi.fn(),resolve:vi.fn()}));
+const adminApi=vi.hoisted(()=>({overview:vi.fn(),records:vi.fn(),grant:vi.fn(),resolve:vi.fn()}));
 const verificationApi=vi.hoisted(()=>({queue:vi.fn()}));
 vi.mock("../../services/installerApi",()=>({adminApi,verificationApi}));
 const signOut=vi.hoisted(()=>vi.fn());
@@ -18,7 +18,7 @@ function mount(url="/admin"){
   </Routes></MemoryRouter>);
 }
 beforeEach(()=>adminApi.overview.mockResolvedValue({data:summary}));
-afterEach(()=>{cleanup();vi.resetAllMocks();});
+afterEach(()=>{cleanup();vi.unstubAllGlobals();vi.resetAllMocks();});
 it("blocks private views after an access denial",async()=>{
   adminApi.overview.mockRejectedValue({response:{status:403}});
   mount();
@@ -93,4 +93,17 @@ it("loads the requested transaction filter on a direct visit",async()=>{
   mount("/admin/transactions?status=failed");
   expect(await screen.findByLabelText("Status")).toHaveValue("failed");
   expect(adminApi.records).toHaveBeenCalledWith(expect.objectContaining({section:"transactions",filter:"failed"}));
+});
+
+it("issues a time-limited tool grant with an internal reason",async()=>{
+  vi.stubGlobal("confirm",()=>true);
+  adminApi.records.mockResolvedValueOnce({data:{rows:[{id:"owner",email:"a@example.org",plan:"inactive",grantable:true,trialEligible:true}]}})
+    .mockResolvedValue({data:{rows:[]}});
+  mount("/admin/access");
+  fireEvent.click(await screen.findByText("Grant access"));
+  fireEvent.change(screen.getByLabelText("Days to add"),{target:{value:"5"}});
+  fireEvent.change(screen.getByLabelText("Internal reason"),{target:{value:"Training"}});
+  fireEvent.click(screen.getByText("Confirm grant"));
+  expect(adminApi.grant).toHaveBeenCalledWith("owner",{kind:"trial",days:5,reason:"Training"});
+  expect(await screen.findByText("No matching records.")).toBeVisible();
 });

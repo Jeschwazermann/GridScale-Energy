@@ -1,6 +1,7 @@
+import AccessGrant from "./AccessGrant";
 import {useEffect,useState} from "react";
 import {Link,Navigate,useNavigate,useParams,useSearchParams} from "react-router-dom";
-import {ArrowLeftRight,ChartNoAxesCombined,ClipboardCheck,Headphones,LayoutDashboard,LogOut,Mail,Menu,RefreshCw,Sun,Users,X,ArrowUpRight} from "lucide-react";
+import {KeyRound,ArrowLeftRight,ChartNoAxesCombined,ClipboardCheck,Headphones,LayoutDashboard,LogOut,Mail,Menu,RefreshCw,Sun,Users,X,ArrowUpRight} from "lucide-react";
 import {useAuth} from "../../contexts/useAuth";
 import {adminApi} from "../../services/installerApi";
 import {Badge,Button,Card,Input,Select} from "../../components/installer/ui";
@@ -11,7 +12,7 @@ const money=kobo=>kobo==null?"—":formatNaira(kobo/100);
 const time=value=>value?new Date(value).toLocaleString("en-GB",{
   timeZone:"Africa/Lagos",dateStyle:"medium",timeStyle:"short",
 }):"—";
-const labels={overview:"Overview",marketplace:"Marketplace",customers:"Customers",transactions:"Transactions",deliveries:"Report delivery",
+const labels={overview:"Overview",access:"Installer access",marketplace:"Marketplace",customers:"Customers",transactions:"Transactions",deliveries:"Report delivery",
   complaints:"Complaints",review:"Installer review"};
 const statusTone={paid:"success",failed:"danger",unconfirmed:"warning"};
 
@@ -31,14 +32,19 @@ function Overview({data:d,open}){
   const {plans}=d;
   return <div className="space-y-5">
     <div className="grid gap-4 sm:grid-cols-3">
-      {[["Gross payments",d.gross],["This month",d.month],["Monthly plan value",d.mrr]].map(([title,value],i)=>
+      {[["Live gross payments",d.gross],["Live this month",d.month],["Monthly plan value",d.mrr]].map(([title,value],i)=>
         <div key={title} className={"rounded-2xl p-5 "+(i?"border border-slate-200 bg-white":"bg-teal-950 text-white")}>
           <p className="text-sm">{title}</p>
           <strong className="mt-2 block break-all text-2xl tabular-nums">{money(value)}</strong>
         </div>)}
     </div>
-    <p className="ui-caption">Gross payments include all recorded successes, including any test payments, before fees and refunds.
-      Monthly plan value estimates one month at current prices for active paid workspaces.</p>
+    <p className="ui-caption">Live payments exclude test and unclassified charges and are shown before fees and refunds.
+      Monthly plan value uses current prices for active workspaces with a verified live charge.</p>
+    <div className="flex flex-wrap gap-x-6 gap-y-2 rounded-xl border border-slate-200 bg-white p-4 text-sm">
+      <span>Test payments · <strong>{money(d.test)}</strong></span>
+      <span>Unclassified payments · <strong>{money(d.unclassified)}</strong></span>
+      <button className="cursor-pointer font-semibold text-teal-800 hover:underline" onClick={()=>open("transactions")}>View transactions</button>
+    </div>
     <div className={"grid gap-3 sm:grid-cols-2 "+(d.reviewer?"xl:grid-cols-5":"xl:grid-cols-4")}>
       {[[d.complaints,"Open complaints","complaints"],[d.deliveries,"Reports awaiting delivery","deliveries"],
         [d.failures,"Failed payments","transactions","failed"],
@@ -69,7 +75,7 @@ function PaymentMix({data}){
   const background=total?
     `conic-gradient(#087f65 0 ${first}%,#536ac4 ${first}% ${second}%,#e99b20 ${second}% 100%)`:"#e2e8f0";
   return <Card className="min-w-0">
-    <h2 className="ui-title">Payment breakdown</h2>
+    <h2 className="ui-title">Live payment breakdown</h2>
     <div className="mt-5 flex flex-wrap items-center justify-center gap-5">
       <div className="grid size-32 shrink-0 place-items-center rounded-full" style={{background}} aria-hidden="true">
         <div className="grid size-24 place-items-center rounded-full bg-white text-xs text-slate-500">{total?"All time":"No payments"}</div>
@@ -85,12 +91,12 @@ function PaymentMix({data}){
 }
 
 function PlanChart({plans}){
-  const values=[["Active trials",plans.trial],["Solo",plans.solo],["Team",plans.team]];
+  const values=[["Active trials",plans.trial],["Complimentary",plans.complimentary ?? 0],["Solo",plans.solo],["Team",plans.team]];
   const total=values.reduce((sum,[,value])=>sum+value,0);
   return <Card>
     <h2 className="ui-title">Active installer workspaces</h2>
     <dl className="my-5 space-y-4">
-      {values.map(([label,value])=><div key={label} className="grid grid-cols-[6rem_1fr_auto] items-center gap-3">
+      {values.map(([label,value])=><div key={label} className="grid grid-cols-[7rem_1fr_auto] items-center gap-3">
         <dt>{label}</dt>
         <dd className="flex items-center gap-3 font-semibold col-span-2">
           <span aria-hidden="true" className="h-2 flex-1 rounded-full bg-slate-100">
@@ -153,7 +159,7 @@ function Payment({row}){
       <p className="ui-caption">{row.reference}</p>
     </div>
     <div className="flex items-center gap-3">
-      <strong>{money(row.amount)}</strong><Badge tone={statusTone[row.status]}>{row.status}</Badge>
+      <strong>{money(row.amount)}</strong><Badge>{row.mode || "unknown"}</Badge><Badge tone={statusTone[row.status]}>{row.status}</Badge>
     </div>
   </article>;
 }
@@ -197,12 +203,14 @@ function Records({section,reviewer,refresh}){
         </Select>}
         <Button type="submit">Search</Button>
       </form>}
+    {section==="access" && <p className="ui-caption">Grants cover tools for one user. They never unlock marketplace leads or start billing. Trial extensions add up to 30 days. Complimentary grants add up to 365 days from today or the current complimentary expiry, whichever is later.</p>}
     {section==="deliveries" && <p className="ui-caption">Paid reports with a failed attempt or no email acceptance after five minutes. The worker retries automatically.</p>}
     {transactions && <p className="ui-caption">Failed invoices remain in history even after a later successful payment. Unconfirmed includes abandoned checkouts.</p>}
     {result===null?<p role="status">Loading…</p>:result===false?<Button onClick={()=>update()}>Retry loading records</Button>:<>
       {!result.rows.length && <p>No matching records.</p>}
       {result.rows.map(row=>{
         if(params.section==="transactions") return <Payment key={row.reference} row={row}/>;
+        if(section==="access") return <AccessGrant key={row.id} row={row} reload={reload}/>;
         if(complaints) return <Complaint key={row.id} row={row} reviewer={reviewer} reload={reload}/>;
         if(section==="customers") return <article key={row.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 py-3">
           <div className="wrap-anywhere"><strong>{row.name}</strong><p>{row.email}</p></div>
@@ -223,7 +231,7 @@ function Records({section,reviewer,refresh}){
   </Card>;
 }
 
-const icons={overview:LayoutDashboard,marketplace:ChartNoAxesCombined,customers:Users,
+const icons={overview:LayoutDashboard,access:KeyRound,marketplace:ChartNoAxesCombined,customers:Users,
   transactions:ArrowLeftRight,deliveries:Mail,complaints:Headphones,review:ClipboardCheck};
 const path=id=>id==="overview"?"/admin":"/admin/"+id;
 

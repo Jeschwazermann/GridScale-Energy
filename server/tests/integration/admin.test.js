@@ -40,7 +40,7 @@ it("denies unconfirmed accounts and reviewers without platform access",async()=>
   expect(db.from).not.toHaveBeenCalled();
 });
 it("computes monthly plan value in kobo and keeps reviewer access separate",async()=>{
-  db.rpc.mockResolvedValue({data:{plans:{solo:2,team:1}}});
+  db.rpc.mockResolvedValue({data:{plans:{solo:4,team:1,liveSolo:2,liveTeam:1}}});
   const result=await request(app).get("/admin").expect(200);
   expect(result.body).toMatchObject({reviewer:false,mrr:1600000});
   expect(result.headers["cache-control"]).toContain("no-store");
@@ -50,7 +50,7 @@ it("bounds history by customer and page without exposing assessment or payment s
   await request(app).post("/admin/records").send({section:"gs_orders"}).expect(400);
   await request(app).post("/admin/records").send({section:"transactions",page:-1}).expect(400);
   const result=await request(app).post("/admin/records").send({section:"transactions",page:1,consumer:id}).expect(200);
-  expect(query.select).toHaveBeenCalledWith("reference,amount,occurred_at,email,product,status,renewal");
+  expect(query.select).toHaveBeenCalledWith("reference,amount,occurred_at,email,product,status,renewal,mode");
   expect(query.eq).toHaveBeenCalledWith("consumer_id",id);
   expect(query.range).toHaveBeenCalledWith(25,50);
   expect(result.body.rows).toHaveLength(25);
@@ -108,4 +108,12 @@ it("distinguishes verified checkout failures from pending or unrelated payments"
   await expect(settle(row.reference)).rejects.toMatchObject({statusCode:409});
   expect(query.upsert).toHaveBeenCalledWith({kind:"checkout",reference:row.reference},expect.objectContaining({ignoreDuplicates:true}));
   expect(db.rpc).not.toHaveBeenCalled();
+});
+
+it("binds grants to the administrator and limits trial extensions",async()=>{
+  const give=days=>request(app).post("/admin/access/"+id).send({kind:"trial",days,reason:"Support request",actor:"spoofed"});
+  await give(31).expect(400);
+  db.rpc.mockResolvedValue({data:"2027-01-01"});
+  await give(10).expect(200);
+  expect(db.rpc).toHaveBeenCalledWith("gs_grant_access",expect.objectContaining({p_actor:"operator",p_owner:id,p_days:10}));
 });

@@ -1,10 +1,10 @@
 import LeadAlerts from "../../components/installer/LeadAlerts";
-import { Link } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import { Plans } from "../Billing";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Building2, Save, Upload, Zap } from "lucide-react";
 import { useAuth } from "../../contexts/useAuth";
-import { fetchWorkspace, updateProfile, uploadLogo } from "../../services/installerApi";
+import { updateProfile, uploadLogo } from "../../services/installerApi";
 import { Button, Card, ErrorState, Input, PageHeader } from "../../components/installer/ui";
 
 const formats = ["image/jpeg", "image/png", "image/webp", "image/svg+xml"];
@@ -137,11 +137,9 @@ function ProfileEditor({ user, profile, refreshProfile }) {
 }
 
 function WorkspaceStatus() {
-  const [workspace, setWorkspace] = useState(null);
-  useEffect(() => {
-    fetchWorkspace().then(({data}) => setWorkspace(data)).catch(() => setWorkspace(false));
-  }, []);
-  if (!workspace) return <p>{workspace === false ? "Workspace details unavailable" : "Loading workspace…"}</p>;
+  const workspace=useOutletContext()?.access;
+  if (!workspace || workspace.pending) return <p>Loading workspace…</p>;
+  if (workspace.unavailable) return <p>Workspace details unavailable</p>;
   return <><Card className="space-y-2">
     <h2 className="ui-title capitalize">{workspace.plan} · {workspace.seats} {workspace.seats === 1 ? "user" : "users"}</h2>
     {workspace.expires && <p>Access through {new Date(workspace.expires).toLocaleString("en-GB")}</p>}
@@ -149,7 +147,7 @@ function WorkspaceStatus() {
     <p>{workspace.canClaim ? "Eligible for marketplace leads" : "Marketplace eligibility requires approval and a paid plan."}</p>
     <p className="ui-caption">Solo ₦3,000/month · Team ₦10,000/month for three users</p>
   </Card>
-    {import.meta.env.VITE_BILLING_ENABLED==="true" && <Plans active={["solo","team"].includes(workspace.plan)}/>}
+    {import.meta.env.VITE_BILLING_ENABLED==="true" && <Plans checkoutEnabled={workspace.checkoutEnabled} test={workspace.testSubscriptions} active={["solo","team"].includes(workspace.plan)}/>}
   </>;
 }
 

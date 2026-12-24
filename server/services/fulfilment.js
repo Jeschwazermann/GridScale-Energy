@@ -1,3 +1,4 @@
+import {classifyCharge} from "./subscriptions.js";
 import {checkFailure,monitorFailure} from "./administration.js";
 import {supabaseAdmin as db} from "../lib/supabase.js";
 import {makeReport} from "./report.js";
@@ -31,6 +32,7 @@ export async function settle(reference,renewal=false) {
       const order={...row,product:"comparison",email:row.gs_consumers.email};
       await checkFailure(order,tx,reference);
       verifyCharge(order,tx,reference);
+      await classifyCharge(order,tx);
       await read(table().update({paid_at:tx.paid_at}).eq("reference",reference).is("paid_at",null));
     }
     return "comparison";
@@ -46,6 +48,7 @@ export async function settle(reference,renewal=false) {
   }
   await checkFailure(order,tx,reference);
   verifyCharge(order,tx,reference);
+  await classifyCharge(order,tx);
   await read(db.rpc("gs_settle",{p_order:order.reference,p_reference:reference,
     p_amount:tx.amount,p_paid:tx.paid_at,p_customer:tx.customer.customer_code}));
   return order.product;
@@ -95,4 +98,17 @@ export async function notifyComparison(){
     "/reports to request a private link and unlock the comparison for ₦1,000. No additional fee applies for a third quote.",
     "compare-"+job.id);
   await read(db.from("gs_comparisons").update({notified_at:new Date().toISOString()}).eq("id",job.id));
+}
+
+export async function remindTrial(){
+  const job=await read(db.rpc("gs_next_trial_notice"));
+  if(!job) return;
+  const expiry=new Date(job.expires_at);
+  const when=expiry.toLocaleString("en-GB",{timeZone:"Africa/Lagos",dateStyle:"medium",timeStyle:"short"});
+  await mail(job.email,"Your GridScale trial ends soon",
+    "Your installer trial ends on "+when+" WAT. Your records will remain available in read-only mode. "+
+    "To keep creating assessments and quotations, choose a plan at "+process.env.CLIENT_URL+"/installer/settings",
+    ["trial",job.workspace_id,expiry.getTime(),job.days].join("-"));
+  await read(db.from("gs_trial_notices").update({sent_at:new Date().toISOString()})
+    .eq("workspace_id",job.workspace_id).eq("expires_at",job.expires_at).eq("days",job.days));
 }

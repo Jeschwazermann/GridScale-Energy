@@ -1,10 +1,11 @@
+import {requireWriteAccess} from "../middleware/workspaceAccess.js";
 import { Router } from "express";
 import { requireAuth } from "../middleware/authMiddleware.js";
 import { supabaseForUser } from "../lib/supabase.js";
 import { catalogueRows } from "../services/catalogue.js";
 
 const router = Router();
-router.use(requireAuth);
+router.use(requireAuth,requireWriteAccess);
 const table = req => supabaseForUser(req.token).from("equipment_catalogue");
 router.get("/", async (req,res) => {
   const offset = Number(req.query.offset ?? 0);

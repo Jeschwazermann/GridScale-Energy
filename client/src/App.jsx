@@ -3,9 +3,10 @@ import { Navigate, Routes, Route, useNavigate, useLocation } from "react-router-
 import { supabase } from "./lib/supabase";
 import { AuthProvider } from "./contexts/AuthContext.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
-import InstallerLayout from "./layouts/installer";
+
 import ErrorBoundary from "./components/ErrorBoundary";
 
+const InstallerLayout = lazy(() => import("./layouts/installer"));
 const BillingPage = lazy(() => import("./pages/Billing"));
 const ProposalPage = lazy(() => import("./pages/ProposalPage"));
 const LandingPage = lazy(() => import("./pages/LandingPage"));
