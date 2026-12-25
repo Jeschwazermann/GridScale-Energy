@@ -92,7 +92,7 @@ it("loads the requested transaction filter on a direct visit",async()=>{
   adminApi.records.mockResolvedValue({data:{rows:[]}});
   mount("/admin/transactions?status=failed");
   expect(await screen.findByLabelText("Status")).toHaveValue("failed");
-  expect(adminApi.records).toHaveBeenCalledWith(expect.objectContaining({section:"transactions",filter:"failed"}));
+  await waitFor(()=>expect(adminApi.records).toHaveBeenCalledWith(expect.objectContaining({section:"transactions",filter:"failed"})));
 });
 
 it("issues a time-limited tool grant with an internal reason",async()=>{

@@ -13,6 +13,9 @@ export default function SizingTab({ effectiveDailyKWh, sizingLoading, sizingErro
   if (sizingError) return <ErrorState>{sizingError}</ErrorState>;
   if (sizingLoading || !displaySizing) return <div role="status">Calculating system size…<Skeleton className="mt-3 h-40" /></div>;
   const { inverter, panels, battery, irradiance, estimatedCapex: costs } = displaySizing;
+  if (inverter?.exceedsRange || (inverter?.sizeKva >= 20 && inverter.continuousPeakKw * 1.875 > inverter.sizeKva)) {
+    return <ErrorState>Demand exceeds the standard inverter range. Request an engineered design before quoting.</ErrorState>;
+  }
   return (
     <div className="space-y-5">
       <Card>

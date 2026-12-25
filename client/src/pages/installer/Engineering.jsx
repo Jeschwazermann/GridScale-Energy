@@ -1,3 +1,4 @@
+import Studio from "./Studio";
 import {useOutletContext} from "react-router-dom";
 import { useEffect, useState } from "react";
 import { engineeringTools, engineeringHistory, runEngineering } from "../../services/installerApi";
@@ -81,6 +82,7 @@ function Calculator({ tool }) {
 }
 
 export default function Engineering() {
+  const [project,setProject]=useState(true);
   const [tools, setTools] = useState([]);
   const [selected, setSelected] = useState("");
   const [failed, setFailed] = useState(false);
@@ -91,7 +93,10 @@ export default function Engineering() {
   return <main className="space-y-5">
     <h1 className="text-2xl font-bold">Engineering tools</h1>
     <p className="text-sm text-slate-600">Preliminary estimates only. Verify equipment specifications and site conditions before installation.</p>
-    {tool ? <>
+    <div className="flex gap-2">{["Design projects","Standalone calculators"].map((title,i)=>
+      <Button key={title} variant={project===(i===0)?"primary":"secondary"} onClick={()=>setProject(i===0)}>{title}</Button>)}</div>
+    <Studio hidden={!project}/>
+    {project ? null : tool ? <>
       <div className="flex flex-wrap gap-2">{tools.map(t =>
         <button key={t.id} aria-pressed={tool.id === t.id} onClick={() => setSelected(t.id)}
           className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm aria-pressed:bg-teal-800 aria-pressed:text-white">{t.title}</button>)}</div>

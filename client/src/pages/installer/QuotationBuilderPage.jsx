@@ -34,6 +34,7 @@ const parsePanelWattage = (description = "") => {
 const QuotationBuilderPage = () => {
   const readOnly=useOutletContext()?.readOnly;
   const { id } = useParams();
+  const study=useLocation().state?.study;
   const requestedId = useLocation().state?.assessmentId;
   const drafts = useRef(new Map());
   const navigate = useNavigate();
@@ -134,7 +135,10 @@ const QuotationBuilderPage = () => {
   }
 
   const frozenSizing = selectedAssessment?.sizing_result ?? null;
-  const displaySizing = frozenSizing ?? sizing;
+  const estimate = frozenSizing ?? sizing;
+  const inverter = estimate?.inverter;
+  const outsideRange = inverter?.exceedsRange || (inverter?.sizeKva >= 20 && inverter.continuousPeakKw * 1.875 > inverter.sizeKva);
+  const displaySizing = outsideRange ? null : estimate;
 
   useEffect(() => {
     if (!selectedAssessment) return;
@@ -347,6 +351,15 @@ const QuotationBuilderPage = () => {
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
           <fieldset disabled={busy || readOnly} className="min-w-0 space-y-5">
             <Card>
+              {outsideRange && <p role="status">Demand exceeds the standard inverter range. Automatic sizing is unavailable.</p>}
+              {study && selectedAssessment.id===requestedId && <div className="mb-4 rounded-xl bg-teal-50 p-4">
+                <p className="mb-2">{study.name} draft · {study.lines.length} priced items · Engineering review required</p>
+                <Button onClick={()=>{
+                  if(lineItems.length && !window.confirm("Replace the current quotation items with the saved design?")) return;
+                  setLineItems(study.lines.map(({description,quantity,unitPrice})=>({...emptyItem(description),quantity,unitPrice})));
+                  setPrefilled(false);
+                }}>Import design BOQ</Button>
+              </div>}
               {displaySizing && (!lineItems.length || prefilled) && (
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-teal-50 p-4">
                   <div>

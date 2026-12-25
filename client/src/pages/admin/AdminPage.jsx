@@ -1,3 +1,4 @@
+import Equipment from "../installer/Equipment";
 import AccessGrant from "./AccessGrant";
 import {useEffect,useState} from "react";
 import {Link,Navigate,useNavigate,useParams,useSearchParams} from "react-router-dom";
@@ -12,7 +13,7 @@ const money=kobo=>kobo==null?"—":formatNaira(kobo/100);
 const time=value=>value?new Date(value).toLocaleString("en-GB",{
   timeZone:"Africa/Lagos",dateStyle:"medium",timeStyle:"short",
 }):"—";
-const labels={overview:"Overview",access:"Installer access",marketplace:"Marketplace",customers:"Customers",transactions:"Transactions",deliveries:"Report delivery",
+const labels={overview:"Overview",equipment:"Equipment",access:"Installer access",marketplace:"Marketplace",customers:"Customers",transactions:"Transactions",deliveries:"Report delivery",
   complaints:"Complaints",review:"Installer review"};
 const statusTone={paid:"success",failed:"danger",unconfirmed:"warning"};
 
@@ -231,7 +232,7 @@ function Records({section,reviewer,refresh}){
   </Card>;
 }
 
-const icons={overview:LayoutDashboard,access:KeyRound,marketplace:ChartNoAxesCombined,customers:Users,
+const icons={equipment:Sun,overview:LayoutDashboard,access:KeyRound,marketplace:ChartNoAxesCombined,customers:Users,
   transactions:ArrowLeftRight,deliveries:Mail,complaints:Headphones,review:ClipboardCheck};
 const path=id=>id==="overview"?"/admin":"/admin/"+id;
 
@@ -309,7 +310,7 @@ function Workspace({user,signOut}){
         <div><p className="ui-caption">Platform administration · WAT</p><h1>{labels[section]}</h1></div>
         <Button variant="secondary" onClick={()=>{setRefreshKey(n=>n+1);refresh();}}><RefreshCw size={16}/> Refresh</Button>
       </header>
-      {section==="overview"?<Overview data={data} open={open}/>:
+      {section==="equipment"?<Equipment key={refreshKey} shared/>:section==="overview"?<Overview data={data} open={open}/>:
         section==="marketplace"?<Marketplace data={data}/>:
         section==="review"?<Queue key={refreshKey} onDecision={refresh}/>:
           <Records key={section+refreshKey} section={section} reviewer={data.reviewer} refresh={refresh}/>}

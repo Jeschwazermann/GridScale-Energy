@@ -380,6 +380,10 @@ export default function CustomerDetail() {
             setCashflowLoading(false);
             setCashflowError(null);
           }} />
+        {selectedAssessment && !readOnly && <Link className="ui-button" data-variant="secondary" to="/installer/engineering"
+          state={{customer:{name:customer.name,state:customer.state},assessment:{id:selectedAssessment.id,appliances:selectedAssessment.appliances,settings:selectedAssessment.settings}}}>
+          Design solar system
+        </Link>}
         <Tabs label="Customer workspace" value={activeTab} onChange={setActiveTab} items={[
           { id: "assessment", label: "Assessment results", content: (
             <AssessmentTab customer={customer} onSize={() => setActiveTab("sizing")}

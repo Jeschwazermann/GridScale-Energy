@@ -137,3 +137,12 @@ export const adminApi={
   grant:(id,body)=>api.post("/api/admin/access/"+id,body),
   resolve:(id,resolution)=>api.post("/api/admin/complaints/"+id+"/resolve",{resolution}),
 };
+
+export const studio = {
+ library: (shared=false) => api.get("/api/studio/"+(shared?"shared":"library")),
+ update: (shared,payload) => api.post("/api/studio/"+(shared?"shared":"library"),payload),
+ history: () => api.get("/api/studio/history"),
+ open: id=>api.get("/api/studio/history/"+id),
+ calculate: payload=>api.post("/api/studio/study",payload),
+ pdf: (id,index,type)=>api.get("/api/studio/history/"+id+"/"+index+"/"+type,{responseType:"blob"}),
+};

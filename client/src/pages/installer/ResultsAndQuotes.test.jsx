@@ -94,3 +94,16 @@ it("retains edits after a failed save and downloads only a saved quotation", asy
   fireEvent.change(screen.getByLabelText("Payment terms"), { target: { value: "On completion" } });
   expect(pdf).toBeDisabled();
 });
+
+it("imports only the selling fields from a linked engineering study",async()=>{
+  const study={name:"Essential",lines:[{description:"PV modules",quantity:4,unitPrice:50000,cost:1000}]};
+  render(<MemoryRouter initialEntries={[{pathname:"/installer/customers/c/quotation-builder",state:{assessmentId:"a",study}}]}>
+    <Routes><Route path="/installer/customers/:id/quotation-builder" element={<QuotationBuilderPage />} /></Routes>
+  </MemoryRouter>);
+  fireEvent.click(await screen.findByText("Import design BOQ"));
+  expect(screen.getByText("₦215,000")).toBeVisible();
+  createQuotation.mockImplementationOnce(async payload=>({data:{id:"quote",line_items:payload.lineItems}}));
+  fireEvent.click(screen.getByText("Save quotation"));
+  expect(await screen.findByText("Saved")).toBeVisible();
+  expect(createQuotation.mock.calls[0][0].lineItems).toEqual([{id:expect.any(Number),description:"PV modules",quantity:4,unitPrice:50000}]);
+});
