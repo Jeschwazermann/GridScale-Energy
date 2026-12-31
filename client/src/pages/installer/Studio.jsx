@@ -128,7 +128,9 @@ export default function Studio({ hidden }) {
     setBusy(true);
     setError("");
     try {
-      const { data: { key } } = await studio.update(false, payload);
+      const {
+        data: { key },
+      } = await studio.update(false, payload);
       const model = { ...payload.model, key, ready: true, private: true };
       setData({ ...data, models: [...data.models, model] });
       edit({ [model.kind]: key });
@@ -335,10 +337,18 @@ export default function Studio({ hidden }) {
                   {Object.keys(data.fields).map((k) => (
                     <EquipmentPicker
                       key={k}
-                      label={{module: "PV module", inverter: "Inverter", battery: "Battery"}[k]}
-                      models={data.models.filter(m => m.ready && m.kind === k)}
+                      label={
+                        {
+                          module: "PV module",
+                          inverter: "Inverter",
+                          battery: "Battery",
+                        }[k]
+                      }
+                      models={data.models.filter(
+                        (m) => m.ready && m.kind === k,
+                      )}
                       value={input[k]}
-                      onChange={key => edit({ [k]: key })}
+                      onChange={(key) => edit({ [k]: key })}
                     />
                   ))}
                 </div>
@@ -347,7 +357,10 @@ export default function Studio({ hidden }) {
                 </Button>
                 {adding && (
                   <div className="space-y-3 rounded-lg border p-4">
-                    <p>Save a private model and select it for this study. Use the exact ratings from the manufacturer’s datasheet.</p>
+                    <p>
+                      Save a private model and select it for this study. Use the
+                      exact ratings from the manufacturer’s datasheet.
+                    </p>
                     <ModelForm fields={data.fields} submit={createModel} />
                   </div>
                 )}
@@ -362,9 +375,13 @@ export default function Studio({ hidden }) {
                       label="Item"
                       models={data.models}
                       value={item.key}
-                      onChange={key => edit({
-                        extras: input.extras.map((x, j) => i === j ? { ...x, key } : x),
-                      })}
+                      onChange={(key) =>
+                        edit({
+                          extras: input.extras.map((x, j) =>
+                            i === j ? { ...x, key } : x,
+                          ),
+                        })
+                      }
                     />
                     <Input
                       label="Quantity"

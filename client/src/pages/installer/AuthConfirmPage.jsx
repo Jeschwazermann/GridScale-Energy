@@ -32,19 +32,31 @@ export default function AuthConfirmPage() {
     if (!token_hash || started.current) return;
     started.current = true;
 
-    supabase.auth.verifyOtp({ type, token_hash }).then(({ error }) => {
-      if (error) {
-        setVerifyError(
-          error.message?.toLowerCase().includes("expired")
-            ? "This confirmation link has expired."
-            : "This confirmation link is invalid or has already been used.",
+    supabase.auth
+      .verifyOtp({ type, token_hash })
+      .then(({ error }) => {
+        if (error) {
+          setVerifyError(
+            error.message?.toLowerCase().includes("expired")
+              ? "This confirmation link has expired."
+              : "This confirmation link is invalid or has already been used.",
+          );
+          return;
+        }
+        // Session is now active; AuthContext will create the installer
+        // profile from the signup metadata on the SIGNED_IN event.
+        navigate(
+          type === "recovery"
+            ? "/installer/reset-password"
+            : "/installer/dashboard",
+          { replace: true },
         );
-        return;
-      }
-      // Session is now active; AuthContext will create the installer
-      // profile from the signup metadata on the SIGNED_IN event.
-      navigate(type === "recovery" ? "/installer/reset-password" : "/installer/dashboard", { replace: true });
-    }).catch(() => setVerifyError("Couldn’t verify this link. Check your connection and try again."));
+      })
+      .catch(() =>
+        setVerifyError(
+          "Couldn’t verify this link. Check your connection and try again.",
+        ),
+      );
   }, [token_hash, type, navigate]);
 
   return (
@@ -53,7 +65,14 @@ export default function AuthConfirmPage() {
         <div role="alert" className="space-y-4">
           <h1>Link unavailable</h1>
           <p className="text-gray-500">{error}</p>
-          <Button as={Link} to={type === "recovery" ? "/installer/forgot-password" : "/installer/login"}>
+          <Button
+            as={Link}
+            to={
+              type === "recovery"
+                ? "/installer/forgot-password"
+                : "/installer/login"
+            }
+          >
             {type === "recovery" ? "Request a new link" : "Go to sign in"}
           </Button>
         </div>

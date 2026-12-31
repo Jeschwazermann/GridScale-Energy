@@ -42,23 +42,55 @@ export default function LoginPage() {
   return (
     <AuthSplitLayout>
       <h1>Welcome back</h1>
-      <p className="mt-2 mb-7 text-gray-500">Sign in to manage your solar projects.</p>
+      <p className="mt-2 mb-7 text-gray-500">
+        Sign in to manage your solar projects.
+      </p>
       <form onSubmit={handleSubmit} className="space-y-5">
         {authError && <ErrorState>{authError}</ErrorState>}
-        {notice && <p role="status" className="rounded-xl bg-teal-50 p-4 text-teal-800">{notice}</p>}
-        <Input label="Email address" type="email" name="email" autoComplete="email" value={form.email}
-          placeholder="you@company.com" required onChange={handleChange} />
-        <PasswordField name="password" autoComplete="current-password" value={form.password} onChange={handleChange} />
+        {notice && (
+          <p role="status" className="rounded-xl bg-teal-50 p-4 text-teal-800">
+            {notice}
+          </p>
+        )}
+        <Input
+          label="Email address"
+          type="email"
+          name="email"
+          autoComplete="email"
+          value={form.email}
+          placeholder="you@company.com"
+          required
+          onChange={handleChange}
+        />
+        <PasswordField
+          name="password"
+          autoComplete="current-password"
+          value={form.password}
+          onChange={handleChange}
+        />
         <div className="text-right">
-          <Link to="/installer/forgot-password" state={{ email: form.email }} className="font-medium text-teal-700 hover:underline">Forgot password?</Link>
+          <Link
+            to="/installer/forgot-password"
+            state={{ email: form.email }}
+            className="font-medium text-teal-700 hover:underline"
+          >
+            Forgot password?
+          </Link>
         </div>
         {error && <ErrorState>{error}</ErrorState>}
         <Button type="submit" disabled={loading} className="w-full">
-          {loading ? "Signing in…" : "Sign in"}<ArrowRight size={17} />
+          {loading ? "Signing in…" : "Sign in"}
+          <ArrowRight size={17} />
         </Button>
       </form>
-      <p className="mt-7 text-center text-gray-500">New to GridScale?{" "}
-        <Link to="/installer/signup" className="font-semibold text-teal-700 hover:underline">Create an account</Link>
+      <p className="mt-7 text-center text-gray-500">
+        New to GridScale?{" "}
+        <Link
+          to="/installer/signup"
+          className="font-semibold text-teal-700 hover:underline"
+        >
+          Create an account
+        </Link>
       </p>
     </AuthSplitLayout>
   );

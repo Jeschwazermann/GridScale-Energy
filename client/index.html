@@ -31,10 +31,13 @@
       if (!/^\/(proposal|reports|payment-result)/i.test(location.pathname)) {
         const analytics = document.createElement("script");
         analytics.async = true;
-        analytics.src = "https://www.googletagmanager.com/gtag/js?id=G-BTMM0XFSXJ";
+        analytics.src =
+          "https://www.googletagmanager.com/gtag/js?id=G-BTMM0XFSXJ";
         document.head.appendChild(analytics);
         window.dataLayer = window.dataLayer || [];
-        window.gtag = function () { window.dataLayer.push(arguments); };
+        window.gtag = function () {
+          window.dataLayer.push(arguments);
+        };
         window.gtag("js", new Date());
         window.gtag("config", "G-BTMM0XFSXJ");
       }

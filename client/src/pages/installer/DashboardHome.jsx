@@ -4,16 +4,30 @@ import { Plus, Settings, Users } from "lucide-react";
 import { useInstallerStats } from "../../hooks/useInstallerStats";
 import { useAuth } from "../../contexts/useAuth";
 import { claimLead } from "../../services/installerApi";
-import { Button, ErrorState, PageHeader, Skeleton } from "../../components/installer/ui";
-import { Metrics, ActivityChart, CustomerChart } from "../../components/installer/dashboard/Overview";
-import { RecentCustomers, RecentLeads } from "../../components/installer/dashboard/Worklists";
+import {
+  Button,
+  ErrorState,
+  PageHeader,
+  Skeleton,
+} from "../../components/installer/ui";
+import {
+  Metrics,
+  ActivityChart,
+  CustomerChart,
+} from "../../components/installer/dashboard/Overview";
+import {
+  RecentCustomers,
+  RecentLeads,
+} from "../../components/installer/dashboard/Worklists";
 
 function DashboardLoading() {
   return (
     <div role="status" className="space-y-5">
       <span className="sr-only">Loading dashboard</span>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[1, 2, 3, 4].map((key) => <Skeleton key={key} className="h-32" />)}
+        {[1, 2, 3, 4].map((key) => (
+          <Skeleton key={key} className="h-32" />
+        ))}
       </div>
       <Skeleton className="h-72" />
       <Skeleton className="h-48" />
@@ -28,10 +42,19 @@ export default function DashboardHome() {
   const [pending, setPending] = useState(null);
   const [feedback, setFeedback] = useState("");
   const now = new Date();
-  const hour = Number(now.toLocaleTimeString("en-GB", { timeZone: "Africa/Lagos", hour: "2-digit" }));
-  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const hour = Number(
+    now.toLocaleTimeString("en-GB", {
+      timeZone: "Africa/Lagos",
+      hour: "2-digit",
+    }),
+  );
+  const greeting =
+    hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const firstName = profile?.contact_name?.trim().split(/\s+/)[0];
-  const date = now.toLocaleDateString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "full" });
+  const date = now.toLocaleDateString("en-NG", {
+    timeZone: "Africa/Lagos",
+    dateStyle: "full",
+  });
 
   async function handleClaim(lead) {
     if (pending != null || loading) return;
@@ -41,9 +64,11 @@ export default function DashboardHome() {
       await claimLead(lead.id);
       setFeedback(`You claimed ${lead.name}. Find them in Leads.`);
     } catch (err) {
-      setFeedback(err.response?.status === 409
-        ? "This lead is no longer available."
-        : "Couldn’t confirm the claim. Check your claimed leads before trying again.");
+      setFeedback(
+        err.response?.status === 409
+          ? "This lead is no longer available."
+          : "Couldn’t confirm the claim. Check your claimed leads before trying again.",
+      );
     } finally {
       refreshLeads();
       refetch();
@@ -71,8 +96,12 @@ export default function DashboardHome() {
             <ActivityChart months={data.months} />
             <CustomerChart data={data} />
             <RecentCustomers customers={data.recentCustomers} />
-            <RecentLeads leads={data.newLeads} pending={loading ? true : pending}
-              feedback={feedback} onClaim={handleClaim} />
+            <RecentLeads
+              leads={data.newLeads}
+              pending={loading ? true : pending}
+              feedback={feedback}
+              onClaim={handleClaim}
+            />
           </div>
           <nav aria-label="Quick actions" className="flex flex-wrap gap-3">
             <Button as={Link} variant="secondary" to="/installer/customers">

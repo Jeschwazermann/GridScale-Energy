@@ -1,5 +1,5 @@
 import { supabaseForUser } from "../lib/supabase.js";
-import {AppError} from "../utils/AppError.js";
+import { AppError } from "../utils/AppError.js";
 
 /* GET /api/installer/profile */
 export const getProfile = async (req, res, next) => {
@@ -68,7 +68,10 @@ export const uploadLogo = async (req, res, next) => {
     const { base64, mimeType } = req.body;
 
     if (!base64 || !mimeType) {
-      const err = new AppError("base64 image data and mimeType are required.", 400);
+      const err = new AppError(
+        "base64 image data and mimeType are required.",
+        400,
+      );
       return next(err);
     }
 

@@ -85,64 +85,78 @@ export const fetchQuotationPdf = (id) =>
 
 export const engineeringTools = () => api.get("/api/engineering");
 export const engineeringHistory = () => api.get("/api/engineering/scenarios");
-export const runEngineering = payload => api.post("/api/engineering", payload);
+export const runEngineering = (payload) =>
+  api.post("/api/engineering", payload);
 export const fetchWorkspace = () => api.get("/api/installer/workspace");
 
 export async function loadCatalogue() {
   const rows = [];
   for (;;) {
-    const {data} = await api.get("/api/catalogue", {params:{offset:rows.length}});
+    const { data } = await api.get("/api/catalogue", {
+      params: { offset: rows.length },
+    });
     rows.push(...data);
     if (data.length < 200) return rows;
   }
 }
-export const saveCatalogue = items => api.put("/api/catalogue", {items});
-export const deleteEquipment = sku => api.delete("/api/catalogue", {params:{sku}});
+export const saveCatalogue = (items) => api.put("/api/catalogue", { items });
+export const deleteEquipment = (sku) =>
+  api.delete("/api/catalogue", { params: { sku } });
 
 export const proposalApi = {
   packages: () => api.get("/api/proposals/packages"),
-  save: (name,items) => api.put("/api/proposals/packages",{name,items}),
-  remove: name => api.delete("/api/proposals/packages",{params:{name}}),
-  history: id => api.get(`/api/proposals/${id}/history`),
-  share: (id,body) => api.post(`/api/proposals/${id}/share`,body),
+  save: (name, items) => api.put("/api/proposals/packages", { name, items }),
+  remove: (name) => api.delete("/api/proposals/packages", { params: { name } }),
+  history: (id) => api.get(`/api/proposals/${id}/history`),
+  share: (id, body) => api.post(`/api/proposals/${id}/share`, body),
 };
 
-export const subscribe = product => api.post("/api/billing/subscribe",{product});
+export const subscribe = (product) =>
+  api.post("/api/billing/subscribe", { product });
 export const renewalStatus = () => api.get("/api/billing/renewal");
 export const billingHistory = () => api.get("/api/billing/history");
 
 export const verificationApi = {
   status: () => api.get("/api/verification"),
-  submit: body => api.post("/api/verification",body),
-  queue: (status,page,workspace) => api.get("/api/verification/admin",{params:{status,page,workspace}}),
-  evidence: id => api.get("/api/verification/admin/"+id+"/evidence"),
-  review: (id,body) => api.post("/api/verification/admin/"+id,body),
+  submit: (body) => api.post("/api/verification", body),
+  queue: (status, page, workspace) =>
+    api.get("/api/verification/admin", { params: { status, page, workspace } }),
+  evidence: (id) => api.get("/api/verification/admin/" + id + "/evidence"),
+  review: (id, body) => api.post("/api/verification/admin/" + id, body),
 };
 
-export const contactLead = id => api.put(`/api/installer/leads/${id}/contact`);
+export const contactLead = (id) =>
+  api.put(`/api/installer/leads/${id}/contact`);
 export const alertApi = {
-  get:()=>api.get("/api/alerts"),
-  update:body=>api.put("/api/alerts",body),
-  connect:()=>api.post("/api/alerts/connect"),
+  get: () => api.get("/api/alerts"),
+  update: (body) => api.put("/api/alerts", body),
+  connect: () => api.post("/api/alerts/connect"),
 };
 
-export const bidApi={
-  list:()=>api.get("/api/billing/comparisons/installer"),
-  send:(id,body)=>api.post("/api/billing/comparisons/installer/"+id,body),
+export const bidApi = {
+  list: () => api.get("/api/billing/comparisons/installer"),
+  send: (id, body) =>
+    api.post("/api/billing/comparisons/installer/" + id, body),
 };
 
-export const adminApi={
-  overview:()=>api.get("/api/admin"),
-  records:params=>api.post("/api/admin/records",params),
-  grant:(id,body)=>api.post("/api/admin/access/"+id,body),
-  resolve:(id,resolution)=>api.post("/api/admin/complaints/"+id+"/resolve",{resolution}),
+export const adminApi = {
+  overview: () => api.get("/api/admin"),
+  records: (params) => api.post("/api/admin/records", params),
+  grant: (id, body) => api.post("/api/admin/access/" + id, body),
+  resolve: (id, resolution) =>
+    api.post("/api/admin/complaints/" + id + "/resolve", { resolution }),
 };
 
 export const studio = {
- library: (shared=false) => api.get("/api/studio/"+(shared?"shared":"library")),
- update: (shared,payload) => api.post("/api/studio/"+(shared?"shared":"library"),payload),
- history: () => api.get("/api/studio/history"),
- open: id=>api.get("/api/studio/history/"+id),
- calculate: payload=>api.post("/api/studio/study",payload),
- pdf: (id,index,type)=>api.get("/api/studio/history/"+id+"/"+index+"/"+type,{responseType:"blob"}),
+  library: (shared = false) =>
+    api.get("/api/studio/" + (shared ? "shared" : "library")),
+  update: (shared, payload) =>
+    api.post("/api/studio/" + (shared ? "shared" : "library"), payload),
+  history: () => api.get("/api/studio/history"),
+  open: (id) => api.get("/api/studio/history/" + id),
+  calculate: (payload) => api.post("/api/studio/study", payload),
+  pdf: (id, index, type) =>
+    api.get("/api/studio/history/" + id + "/" + index + "/" + type, {
+      responseType: "blob",
+    }),
 };

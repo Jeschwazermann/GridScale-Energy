@@ -84,9 +84,7 @@ export default function ResetPasswordPage() {
   if (status === "done") {
     return (
       <AuthSplitLayout>
-        <h1 className="mb-2">
-          Password updated
-        </h1>
+        <h1 className="mb-2">Password updated</h1>
         <p className="text-gray-500 text-sm" role="status">
           Taking you to sign in…
         </p>
@@ -99,18 +97,13 @@ export default function ResetPasswordPage() {
     return (
       <AuthSplitLayout>
         <div className="mb-8">
-          <h1 className="mb-2">
-            This reset link has expired
-          </h1>
+          <h1 className="mb-2">This reset link has expired</h1>
           <p className="text-gray-500 text-sm leading-relaxed">
             Request a new password reset link to continue.
           </p>
         </div>
 
-        <Link
-          to="/installer/forgot-password"
-          className="ui-button w-full"
-        >
+        <Link to="/installer/forgot-password" className="ui-button w-full">
           Request a new link
         </Link>
 
@@ -130,19 +123,28 @@ export default function ResetPasswordPage() {
   return (
     <AuthSplitLayout>
       <div className="mb-8">
-        <h1 className="mb-2">
-          Set a new password
-        </h1>
+        <h1 className="mb-2">Set a new password</h1>
         <p className="text-gray-500 text-sm">
           Choose a password you haven't used for this account before.
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-        <PasswordField label="New password" name="password" autoComplete="new-password"
-          value={password} onChange={(e) => setPassword(e.target.value)} hint={`At least ${MIN_LENGTH} characters.`} />
-        <PasswordField label="Confirm password" name="confirm" autoComplete="new-password"
-          value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+        <PasswordField
+          label="New password"
+          name="password"
+          autoComplete="new-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          hint={`At least ${MIN_LENGTH} characters.`}
+        />
+        <PasswordField
+          label="Confirm password"
+          name="confirm"
+          autoComplete="new-password"
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
+        />
         {error && <ErrorState>{error}</ErrorState>}
         <Button type="submit" disabled={loading} className="w-full">
           {loading ? "Updating…" : "Update password"}

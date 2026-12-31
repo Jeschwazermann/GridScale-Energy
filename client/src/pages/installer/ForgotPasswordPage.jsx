@@ -75,11 +75,7 @@ export default function ForgotPasswordPage() {
     return (
       <AuthSplitLayout>
         <div className="mb-8">
-          <h1
-            ref={sentHeadingRef}
-            tabIndex={-1}
-            className="mb-2"
-          >
+          <h1 ref={sentHeadingRef} tabIndex={-1} className="mb-2">
             Check your email
           </h1>
           <p className="text-gray-500 text-sm leading-relaxed">
@@ -87,15 +83,16 @@ export default function ForgotPasswordPage() {
             <span className="font-semibold text-gray-700 break-all">
               {email.trim()}
             </span>
-            , a reset link is on its way. If it
-            doesn't arrive, check your spam folder.
+            , a reset link is on its way. If it doesn't arrive, check your spam
+            folder.
           </p>
         </div>
 
         <div className="space-y-3">
           {errorBox}
 
-          <Button variant="secondary"
+          <Button
+            variant="secondary"
             onClick={sendLink}
             disabled={loading || cooldown > 0}
             className="w-full"
@@ -128,17 +125,24 @@ export default function ForgotPasswordPage() {
   return (
     <AuthSplitLayout>
       <div className="mb-8">
-        <h1 className="mb-2">
-          Reset your password
-        </h1>
+        <h1 className="mb-2">Reset your password</h1>
         <p className="text-gray-500 text-sm">
           Enter your email and we'll send you a link to set a new password.
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-5">
-        <Input label="Email address" type="email" name="email" autoComplete="email"
-          value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" required autoFocus />
+        <Input
+          label="Email address"
+          type="email"
+          name="email"
+          autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="you@company.com"
+          required
+          autoFocus
+        />
         {errorBox}
         <Button type="submit" className="w-full" disabled={loading}>
           {loading ? "Sending…" : "Send reset link"}

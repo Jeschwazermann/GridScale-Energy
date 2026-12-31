@@ -42,7 +42,8 @@ function ProfileCard({ profile, onEdit }) {
           </div>
         </div>
         <button
-          disabled={!onEdit} onClick={() => onEdit(profile.id)}
+          disabled={!onEdit}
+          onClick={() => onEdit(profile.id)}
           className="text-gray-300 hover:text-teal-600 transition-colors shrink-0"
           title="Edit profile"
         >
@@ -108,8 +109,19 @@ function ProfileCard({ profile, onEdit }) {
   );
 }
 
-
-export default function ProfileTab({ readOnly, customer, assessments, profiles, profilesLoading, showBuilder, editProfileId, handleProfileSave, handleProfileCancel, handleOpenNewProfile, handleEditProfile }) {
+export default function ProfileTab({
+  readOnly,
+  customer,
+  assessments,
+  profiles,
+  profilesLoading,
+  showBuilder,
+  editProfileId,
+  handleProfileSave,
+  handleProfileCancel,
+  handleOpenNewProfile,
+  handleEditProfile,
+}) {
   return (
     <>
       {showBuilder && !readOnly ? (
@@ -118,9 +130,7 @@ export default function ProfileTab({ readOnly, customer, assessments, profiles, 
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
             <div>
               <p className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-0.5">
-                {editProfileId
-                  ? "Edit energy profile"
-                  : "New energy profile"}
+                {editProfileId ? "Edit energy profile" : "New energy profile"}
               </p>
               <p className="text-sm font-semibold text-gray-700">
                 {customer.name}
@@ -151,12 +161,13 @@ export default function ProfileTab({ readOnly, customer, assessments, profiles, 
                 Energy profiles
               </p>
               <p className="text-xs text-gray-500 mt-0.5">
-                Capture how this customer uses energy. Profiles make sizing
-                more accurate and comparisons credible.
+                Capture how this customer uses energy. Profiles make sizing more
+                accurate and comparisons credible.
               </p>
             </div>
             <button
-              disabled={readOnly} onClick={handleOpenNewProfile}
+              disabled={readOnly}
+              onClick={handleOpenNewProfile}
               className="inline-flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-all shrink-0"
             >
               <Plus size={13} /> Add profile
@@ -179,12 +190,13 @@ export default function ProfileTab({ readOnly, customer, assessments, profiles, 
                 No energy profile yet
               </p>
               <p className="text-xs text-gray-500 mb-5 max-w-sm mx-auto">
-                An energy profile captures what appliances this customer
-                runs, when they run them, and how much they spend on fuel.
-                Use it to review daily demand and backup requirements.
+                An energy profile captures what appliances this customer runs,
+                when they run them, and how much they spend on fuel. Use it to
+                review daily demand and backup requirements.
               </p>
               <button
-                disabled={readOnly} onClick={handleOpenNewProfile}
+                disabled={readOnly}
+                onClick={handleOpenNewProfile}
                 className="inline-flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-all"
               >
                 <Plus size={14} /> Capture energy profile
@@ -199,7 +211,7 @@ export default function ProfileTab({ readOnly, customer, assessments, profiles, 
                 <ProfileCard
                   key={profile.id}
                   profile={profile}
-                  onEdit={readOnly?null:handleEditProfile}
+                  onEdit={readOnly ? null : handleEditProfile}
                 />
               ))}
             </div>
@@ -208,7 +220,8 @@ export default function ProfileTab({ readOnly, customer, assessments, profiles, 
           {/* Nudge toward assessment when profile exists but no assessment */}
           {!profilesLoading &&
             profiles.length > 0 &&
-            !readOnly && assessments.length === 0 && (
+            !readOnly &&
+            assessments.length === 0 && (
               <div className="bg-amber-50 border border-amber-100 rounded-xl px-5 py-4 flex items-start gap-3">
                 <Zap size={15} className="text-amber-600 shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">

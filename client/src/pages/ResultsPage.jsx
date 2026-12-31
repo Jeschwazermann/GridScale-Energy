@@ -86,7 +86,8 @@ export default function ResultsPage() {
           onAdjustInputs={handleEditInputs}
         />
 
-        {import.meta.env.VITE_BILLING_ENABLED==="true" && state.reportInputs && <ReportRequest inputs={state.reportInputs}/>}
+        {import.meta.env.VITE_BILLING_ENABLED === "true" &&
+          state.reportInputs && <ReportRequest inputs={state.reportInputs} />}
         {/* Bottom edit nudge */}
         <div className="mt-8 text-center">
           <p className="text-sm text-gray-400 mb-3">

@@ -66,7 +66,9 @@ it("keeps expired workspaces read only", async () => {
 });
 it("returns the stored private model key for immediate selection", async () => {
   q.data = [];
-  q.single.mockResolvedValueOnce({ data: { trial_extended_until: "2099-01-01" } });
+  q.single.mockResolvedValueOnce({
+    data: { trial_extended_until: "2099-01-01" },
+  });
   const { body } = await request(app)
     .post("/studio/library")
     .send({
@@ -75,14 +77,24 @@ it("returns the stored private model key for immediate selection", async () => {
         name: "Example Pack",
         kind: "battery",
         source: "https://example.org/pack.pdf",
-        specs: { volts: 48, ah: 100, minV: 44, recommendedA: 50, maxA: 80, parallel: 4, bankV: 48 },
+        specs: {
+          volts: 48,
+          ah: 100,
+          minV: 44,
+          recommendedA: 50,
+          maxA: 80,
+          parallel: 4,
+          bankV: 48,
+        },
       },
     })
     .expect(201);
   expect(body.key).toEqual(expect.any(String));
-  expect(q.insert).toHaveBeenCalledWith(expect.objectContaining({
-    model_key: body.key,
-    owner_id: "installer",
-    data: { model: expect.objectContaining({ private: true }) },
-  }));
+  expect(q.insert).toHaveBeenCalledWith(
+    expect.objectContaining({
+      model_key: body.key,
+      owner_id: "installer",
+      data: { model: expect.objectContaining({ private: true }) },
+    }),
+  );
 });

@@ -56,28 +56,43 @@ const CATALOGUE = [
   },
 ];
 
-
 export default function Catalogue({ onAdd, onCustom }) {
   const [category, setCategory] = useState(0);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="ui-title">Component catalogue</h2>
-        <Button variant="secondary" onClick={onCustom}><Plus size={15} />Custom item</Button>
+        <Button variant="secondary" onClick={onCustom}>
+          <Plus size={15} />
+          Custom item
+        </Button>
       </div>
-      <div role="group" aria-label="Component category" className="flex flex-wrap gap-2">
+      <div
+        role="group"
+        aria-label="Component category"
+        className="flex flex-wrap gap-2"
+      >
         {CATALOGUE.map(({ category: label, icon: Icon }, i) => (
-          <button key={label} aria-pressed={category === i} onClick={() => setCategory(i)}
-            className="flex cursor-pointer items-center gap-2 rounded-lg bg-gray-50 px-3 py-2.5 text-xs font-medium aria-pressed:bg-teal-700 aria-pressed:text-white">
-            <Icon size={15} />{label}
+          <button
+            key={label}
+            aria-pressed={category === i}
+            onClick={() => setCategory(i)}
+            className="flex cursor-pointer items-center gap-2 rounded-lg bg-gray-50 px-3 py-2.5 text-xs font-medium aria-pressed:bg-teal-700 aria-pressed:text-white"
+          >
+            <Icon size={15} />
+            {label}
           </button>
         ))}
       </div>
       <div className="flex flex-wrap gap-2">
         {CATALOGUE[category].items.map(({ description }) => (
-          <button key={description} onClick={() => onAdd(description)}
-            className="flex cursor-pointer items-center gap-1 rounded-lg border border-gray-100 px-3 py-2.5 text-left text-xs hover:border-teal-600 hover:text-teal-700">
-            <Plus size={13} />{description}
+          <button
+            key={description}
+            onClick={() => onAdd(description)}
+            className="flex cursor-pointer items-center gap-1 rounded-lg border border-gray-100 px-3 py-2.5 text-left text-xs hover:border-teal-600 hover:text-teal-700"
+          >
+            <Plus size={13} />
+            {description}
           </button>
         ))}
       </div>

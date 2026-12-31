@@ -1,4 +1,4 @@
-import {requireWriteAccess} from "../middleware/workspaceAccess.js";
+import { requireWriteAccess } from "../middleware/workspaceAccess.js";
 import express from "express";
 import {
   createAssessmentProjection,
@@ -14,7 +14,7 @@ const router = express.Router();
 // ── Public — no auth needed ──
 router.get("/defaults", getCashflowDefaults);
 
-router.use(requireAuth,requireWriteAccess);
+router.use(requireAuth, requireWriteAccess);
 
 // ---------------------------------------------------------------------------
 // POST /api/cashflow/assessment/:assessmentId

@@ -32,11 +32,11 @@ curl -sS http://localhost:3001/api/calculate \
   }'
 ```
 
-| Response field | Expected value | Calculation |
-| --- | ---: | --- |
-| `energy.annualKWh` | 350.4 kWh | 2 × 60 W × 8 h × 365 ÷ 1,000 |
-| `grid.annualCost` | ₦17,520 | 175.2 kWh × ₦100/kWh |
-| `generator.annualCost` | ₦96,360 | 175.2 kWh ÷ 2 kWh/litre × ₦1,000/litre, plus 10% maintenance |
+| Response field         | Expected value | Calculation                                                  |
+| ---------------------- | -------------: | ------------------------------------------------------------ |
+| `energy.annualKWh`     |      350.4 kWh | 2 × 60 W × 8 h × 365 ÷ 1,000                                 |
+| `grid.annualCost`      |        ₦17,520 | 175.2 kWh × ₦100/kWh                                         |
+| `generator.annualCost` |        ₦96,360 | 175.2 kWh ÷ 2 kWh/litre × ₦1,000/litre, plus 10% maintenance |
 
 The model allocates half the annual demand to each source in this scenario. The 12-hour inputs describe source availability. Appliance operating time comes from the separate eight-hour input. The response also includes the solar breakdown and comparison.
 

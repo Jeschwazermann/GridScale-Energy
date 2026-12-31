@@ -1,4 +1,4 @@
-import {requireWriteAccess} from "../middleware/workspaceAccess.js";
+import { requireWriteAccess } from "../middleware/workspaceAccess.js";
 import express from "express";
 import { requireAuth } from "../middleware/authMiddleware.js";
 import {
@@ -13,7 +13,7 @@ import {
 
 const router = express.Router();
 
-router.use(requireAuth,requireWriteAccess);
+router.use(requireAuth, requireWriteAccess);
 
 router.get("/templates/:profileType", getProfileTemplates);
 

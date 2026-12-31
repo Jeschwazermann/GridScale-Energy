@@ -1,5 +1,11 @@
 import { lazy, Suspense, useEffect } from "react";
-import { Navigate, Routes, Route, useNavigate, useLocation } from "react-router-dom";
+import {
+  Navigate,
+  Routes,
+  Route,
+  useNavigate,
+  useLocation,
+} from "react-router-dom";
 import { supabase } from "./lib/supabase";
 import { AuthProvider } from "./contexts/AuthContext.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
@@ -13,19 +19,31 @@ const LandingPage = lazy(() => import("./pages/LandingPage"));
 const CalculatorPage = lazy(() => import("./pages/CalculatorPage"));
 const ResultsPage = lazy(() => import("./pages/ResultsPage"));
 
-const AuthConfirmPage = lazy(() => import("./pages/installer/AuthConfirmPage.jsx"));
+const AuthConfirmPage = lazy(
+  () => import("./pages/installer/AuthConfirmPage.jsx"),
+);
 const LoginPage = lazy(() => import("./pages/installer/LoginPage"));
 const SignupPage = lazy(() => import("./pages/installer/SignupPage"));
-const ForgotPasswordPage = lazy(() => import("./pages/installer/ForgotPasswordPage"));
-const ResetPasswordPage = lazy(() => import("./pages/installer/ResetPasswordPage"));
+const ForgotPasswordPage = lazy(
+  () => import("./pages/installer/ForgotPasswordPage"),
+);
+const ResetPasswordPage = lazy(
+  () => import("./pages/installer/ResetPasswordPage"),
+);
 const Engineering = lazy(() => import("./pages/installer/Engineering"));
 const DashboardHome = lazy(() => import("./pages/installer/DashboardHome"));
 const CustomerList = lazy(() => import("./pages/installer/CustomerList"));
 const CustomerDetail = lazy(() => import("./pages/installer/CustomerDetail"));
-const QuotationBuilderPage = lazy(() => import("./pages/installer/QuotationBuilderPage"));
-const NewAssessment = lazy(() => import("./pages/installer/new-assessment/NewAssessment"));
+const QuotationBuilderPage = lazy(
+  () => import("./pages/installer/QuotationBuilderPage"),
+);
+const NewAssessment = lazy(
+  () => import("./pages/installer/new-assessment/NewAssessment"),
+);
 const AdminPage = lazy(() => import("./pages/admin/AdminPage"));
-const VerificationPage = lazy(() => import("./pages/installer/VerificationPage"));
+const VerificationPage = lazy(
+  () => import("./pages/installer/VerificationPage"),
+);
 const LeadsPage = lazy(() => import("./pages/installer/LeadsPage"));
 const SettingsPage = lazy(() => import("./pages/installer/SettingsPage"));
 
@@ -84,7 +102,13 @@ export default function App() {
   return (
     <AuthProvider>
       <AuthRedirectHandler />
-      <Suspense fallback={<p role="status" className="p-6">Loading page…</p>}>
+      <Suspense
+        fallback={
+          <p role="status" className="p-6">
+            Loading page…
+          </p>
+        }
+      >
         <Routes>
           {/* ── Consumer ── */}
           <Route path="/reports" element={<BillingPage />} />
@@ -105,12 +129,20 @@ export default function App() {
             path="/installer/reset-password"
             element={<ResetPasswordPage />}
           />
-          <Route path="/installer/admin" element={<Navigate to="/admin" replace />} />
-          <Route path="/admin/:section?" element={
-            <ProtectedRoute>
-              <ErrorBoundary><AdminPage /></ErrorBoundary>
-            </ProtectedRoute>
-          } />
+          <Route
+            path="/installer/admin"
+            element={<Navigate to="/admin" replace />}
+          />
+          <Route
+            path="/admin/:section?"
+            element={
+              <ProtectedRoute>
+                <ErrorBoundary>
+                  <AdminPage />
+                </ErrorBoundary>
+              </ProtectedRoute>
+            }
+          />
           {/* ── Installer app (protected + error boundary) ── */}
           <Route
             element={
@@ -124,10 +156,22 @@ export default function App() {
             <Route path="/installer/dashboard" element={<DashboardHome />} />
             <Route path="/installer/engineering" element={<Engineering />} />
             <Route path="/installer/customers" element={<CustomerList />} />
-            <Route path="/installer/customers/:id" element={<CustomerDetail />} />
-            <Route path="/installer/customers/:id/quotation-builder" element={<QuotationBuilderPage />} />
-            <Route path="/installer/new-assessment" element={<NewAssessment />} />
-            <Route path="/installer/verification" element={<VerificationPage />} />
+            <Route
+              path="/installer/customers/:id"
+              element={<CustomerDetail />}
+            />
+            <Route
+              path="/installer/customers/:id/quotation-builder"
+              element={<QuotationBuilderPage />}
+            />
+            <Route
+              path="/installer/new-assessment"
+              element={<NewAssessment />}
+            />
+            <Route
+              path="/installer/verification"
+              element={<VerificationPage />}
+            />
             <Route path="/installer/leads" element={<LeadsPage />} />
             <Route path="/installer/settings" element={<SettingsPage />} />
           </Route>

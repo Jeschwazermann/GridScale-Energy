@@ -1,5 +1,5 @@
 import { supabaseForUser } from "../lib/supabase.js";
-import {AppError} from "../utils/AppError.js";
+import { AppError } from "../utils/AppError.js";
 
 /* POST /api/installer/quotations */
 export const createQuotation = async (req, res, next) => {
@@ -10,7 +10,7 @@ export const createQuotation = async (req, res, next) => {
     if (!assessmentId || !lineItems || lineItems.length === 0) {
       const err = new AppError(
         "assessmentId and at least one line item are required.",
-        400
+        400,
       );
       return next(err);
     }

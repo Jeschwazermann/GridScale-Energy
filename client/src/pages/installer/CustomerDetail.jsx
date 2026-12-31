@@ -14,7 +14,7 @@ import { fetchSizing } from "../../services/installerApi";
 import { computeCashflow, computeScenarios } from "../../services/installerApi";
 
 export default function CustomerDetail() {
-  const readOnly=useOutletContext()?.readOnly;
+  const readOnly = useOutletContext()?.readOnly;
   const { id } = useParams();
   const { user } = useAuth();
 
@@ -367,9 +367,14 @@ export default function CustomerDetail() {
           <ArrowLeft size={15} /> Back to Customers
         </Link>
 
-        <CustomerHeader readOnly={readOnly} customer={customer} onEdit={() => setShowEditModal(true)}
+        <CustomerHeader
+          readOnly={readOnly}
+          customer={customer}
+          onEdit={() => setShowEditModal(true)}
           onStatus={(status) => setCustomer((prev) => ({ ...prev, status }))}
-          assessments={assessments} index={selectedIdx} sizing={displaySizing}
+          assessments={assessments}
+          index={selectedIdx}
+          sizing={displaySizing}
           onSelect={(index) => {
             setSelectedIdx(index);
             setSizing(null);
@@ -379,36 +384,103 @@ export default function CustomerDetail() {
             setCashflowScenarios(null);
             setCashflowLoading(false);
             setCashflowError(null);
-          }} />
-        {selectedAssessment && !readOnly && <Link className="ui-button" data-variant="secondary" to="/installer/engineering"
-          state={{customer:{name:customer.name,state:customer.state},assessment:{id:selectedAssessment.id,appliances:selectedAssessment.appliances,settings:selectedAssessment.settings}}}>
-          Design solar system
-        </Link>}
-        <Tabs label="Customer workspace" value={activeTab} onChange={setActiveTab} items={[
-          { id: "assessment", label: "Assessment results", content: (
-            <AssessmentTab customer={customer} onSize={() => setActiveTab("sizing")}
-              selectedAssessment={selectedAssessment} assessmentResult={assessmentResult} lifespan={lifespan} />
-          ) },
-          { id: "sizing", label: "System sizing", content: (
-            <SizingTab key={selectedAssessment?.id} settings={selectedAssessment?.settings} effectiveDailyKWh={effectiveDailyKWh} sizingLoading={sizingLoading}
-              sizingError={sizingError} displaySizing={displaySizing} setActiveTab={setActiveTab}
-              cashflowLoading={cashflowLoading} cashflowError={cashflowError}
-              displayCashflow={displayCashflow} cashflowScenarios={cashflowScenarios} />
-          ) },
-          { id: "profile", label: "Energy profile", content: (
-            <ProfileTab readOnly={readOnly} customer={customer} assessments={assessments} profiles={profiles}
-              profilesLoading={profilesLoading} showBuilder={showBuilder} editProfileId={editProfileId}
-              handleProfileSave={handleProfileSave} handleProfileCancel={handleProfileCancel}
-              handleOpenNewProfile={handleOpenNewProfile} handleEditProfile={handleEditProfile} />
-          ) },
-          { id: "quotation", label: "Quotation", content: (
-            <QuotationTab readOnly={readOnly} customer={customer} assessment={selectedAssessment} />
-          ) },
-        ]} />
+          }}
+        />
+        {selectedAssessment && !readOnly && (
+          <Link
+            className="ui-button"
+            data-variant="secondary"
+            to="/installer/engineering"
+            state={{
+              customer: { name: customer.name, state: customer.state },
+              assessment: {
+                id: selectedAssessment.id,
+                appliances: selectedAssessment.appliances,
+                settings: selectedAssessment.settings,
+              },
+            }}
+          >
+            Design solar system
+          </Link>
+        )}
+        <Tabs
+          label="Customer workspace"
+          value={activeTab}
+          onChange={setActiveTab}
+          items={[
+            {
+              id: "assessment",
+              label: "Assessment results",
+              content: (
+                <AssessmentTab
+                  customer={customer}
+                  onSize={() => setActiveTab("sizing")}
+                  selectedAssessment={selectedAssessment}
+                  assessmentResult={assessmentResult}
+                  lifespan={lifespan}
+                />
+              ),
+            },
+            {
+              id: "sizing",
+              label: "System sizing",
+              content: (
+                <SizingTab
+                  key={selectedAssessment?.id}
+                  settings={selectedAssessment?.settings}
+                  effectiveDailyKWh={effectiveDailyKWh}
+                  sizingLoading={sizingLoading}
+                  sizingError={sizingError}
+                  displaySizing={displaySizing}
+                  setActiveTab={setActiveTab}
+                  cashflowLoading={cashflowLoading}
+                  cashflowError={cashflowError}
+                  displayCashflow={displayCashflow}
+                  cashflowScenarios={cashflowScenarios}
+                />
+              ),
+            },
+            {
+              id: "profile",
+              label: "Energy profile",
+              content: (
+                <ProfileTab
+                  readOnly={readOnly}
+                  customer={customer}
+                  assessments={assessments}
+                  profiles={profiles}
+                  profilesLoading={profilesLoading}
+                  showBuilder={showBuilder}
+                  editProfileId={editProfileId}
+                  handleProfileSave={handleProfileSave}
+                  handleProfileCancel={handleProfileCancel}
+                  handleOpenNewProfile={handleOpenNewProfile}
+                  handleEditProfile={handleEditProfile}
+                />
+              ),
+            },
+            {
+              id: "quotation",
+              label: "Quotation",
+              content: (
+                <QuotationTab
+                  readOnly={readOnly}
+                  customer={customer}
+                  assessment={selectedAssessment}
+                />
+              ),
+            },
+          ]}
+        />
       </div>
       {!readOnly && showEditModal && (
-        <CustomerForm customer={customer} onClose={() => setShowEditModal(false)}
-          onSaved={(updated) => setCustomer((prev) => ({ ...prev, ...updated }))} />
+        <CustomerForm
+          customer={customer}
+          onClose={() => setShowEditModal(false)}
+          onSaved={(updated) =>
+            setCustomer((prev) => ({ ...prev, ...updated }))
+          }
+        />
       )}
     </>
   );

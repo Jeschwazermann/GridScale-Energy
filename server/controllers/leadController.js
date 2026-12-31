@@ -18,14 +18,17 @@ export const submitLead = async (req, res, next) => {
     } = req.body;
 
     if (!name || !phone || !state || req.body.consent !== true) {
-      const err = new AppError("Name, phone number, state and sharing consent are required.", 400);
+      const err = new AppError(
+        "Name, phone number, state and sharing consent are required.",
+        400,
+      );
       return next(err);
     }
 
     const { data, error } = await supabaseAdmin
       .from("leads")
       .insert({
-        allow_reassignment: req.body.allowReassignment===true,
+        allow_reassignment: req.body.allowReassignment === true,
         consent_at: new Date().toISOString(),
         name,
         phone,
@@ -49,35 +52,44 @@ export const submitLead = async (req, res, next) => {
   }
 };
 
-export const getLeads = async (req,res) => {
-  const {data,error}=await supabaseForUser(req.token).from("gs_market_leads")
-    .select("*").order("created_at",{ascending:false});
-  if(error) throw error;
+export const getLeads = async (req, res) => {
+  const { data, error } = await supabaseForUser(req.token)
+    .from("gs_market_leads")
+    .select("*")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
   res.json(data.map(leadPreview));
 };
 
-export const claimLead = async (req,res) => {
-  const {data,error}=await supabaseAdmin.rpc("gs_claim",{p_owner:req.user.id,p_lead:req.params.id});
-  if(error) throw error;
-  if(!data) throw new AppError("This lead is no longer available.",409);
+export const claimLead = async (req, res) => {
+  const { data, error } = await supabaseAdmin.rpc("gs_claim", {
+    p_owner: req.user.id,
+    p_lead: req.params.id,
+  });
+  if (error) throw error;
+  if (!data) throw new AppError("This lead is no longer available.", 409);
   res.json(data);
 };
 
 async function recordContact(req) {
-  const {data,error}=await supabaseAdmin.rpc("gs_record_contact",{p_owner:req.user.id,p_lead:req.params.id});
-  if(error) throw error;
-  if(!data) throw new AppError("The claim has expired or is unavailable.",409);
+  const { data, error } = await supabaseAdmin.rpc("gs_record_contact", {
+    p_owner: req.user.id,
+    p_lead: req.params.id,
+  });
+  if (error) throw error;
+  if (!data)
+    throw new AppError("The claim has expired or is unavailable.", 409);
   return data;
 }
 
-export async function contactLead(req,res) {
-  const {contacted_at}=await recordContact(req);
-  res.json({contacted_at});
+export async function contactLead(req, res) {
+  const { contacted_at } = await recordContact(req);
+  res.json({ contacted_at });
 }
 
 export const convertLead = async (req, res, next) => {
   try {
-    const lead=await recordContact(req);
+    const lead = await recordContact(req);
     /* Create customer from lead */
     const { data: customer, error: custErr } = await supabaseAdmin
       .from("customers")

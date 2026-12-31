@@ -1,6 +1,11 @@
 import { useEffect, useId, useRef } from "react";
 
-export function Button({ as: Component = "button", variant = "primary", className = "", ...props }) {
+export function Button({
+  as: Component = "button",
+  variant = "primary",
+  className = "",
+  ...props
+}) {
   return (
     <Component
       type={Component === "button" ? "button" : undefined}
@@ -37,18 +42,30 @@ const tones = {
 
 export function Badge({ tone, children }) {
   return (
-    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${tones[tone] ?? tones.neutral}`}>
+    <span
+      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${tones[tone] ?? tones.neutral}`}
+    >
       {children}
     </span>
   );
 }
 
-function FormField({ as: Control, label, hint, error, id, className = "", ...props }) {
+function FormField({
+  as: Control,
+  label,
+  hint,
+  error,
+  id,
+  className = "",
+  ...props
+}) {
   const generated = useId();
   const fieldId = id ?? generated;
   return (
     <div className="grid gap-1.5">
-      <label className="font-medium" htmlFor={fieldId}>{label}</label>
+      <label className="font-medium" htmlFor={fieldId}>
+        {label}
+      </label>
       <Control
         {...props}
         id={fieldId}
@@ -57,8 +74,11 @@ function FormField({ as: Control, label, hint, error, id, className = "", ...pro
         aria-describedby={error || hint ? `${fieldId}-note` : undefined}
       />
       {(error || hint) && (
-        <p id={`${fieldId}-note`} role={error ? "alert" : undefined}
-          className={error ? "text-xs text-red-800" : "ui-caption"}>
+        <p
+          id={`${fieldId}-note`}
+          role={error ? "alert" : undefined}
+          className={error ? "text-xs text-red-800" : "ui-caption"}
+        >
           {error || hint}
         </p>
       )}
@@ -76,7 +96,12 @@ export function Select(props) {
 
 export function DataTable({ caption, children }) {
   return (
-    <div className="overflow-x-auto" role="region" aria-label={caption} tabIndex={0}>
+    <div
+      className="overflow-x-auto"
+      role="region"
+      aria-label={caption}
+      tabIndex={0}
+    >
       <table className="ui-table">
         <caption className="sr-only">{caption}</caption>
         {children}
@@ -101,19 +126,37 @@ export function Tabs({ label, items, value, onChange }) {
   }
   return (
     <>
-      <div role="tablist" aria-label={label} className="flex overflow-x-auto border-b border-gray-100">
+      <div
+        role="tablist"
+        aria-label={label}
+        className="flex overflow-x-auto border-b border-gray-100"
+      >
         {items.map((item, index) => (
-          <button key={item.id} type="button" role="tab" className="ui-tab"
-            id={`${prefix}-tab-${item.id}`} aria-controls={`${prefix}-panel-${item.id}`}
-            aria-selected={item.id === value} tabIndex={item.id === value ? 0 : -1}
-            onKeyDown={(event) => navigate(event, index)} onClick={() => onChange(item.id)}>
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            className="ui-tab"
+            id={`${prefix}-tab-${item.id}`}
+            aria-controls={`${prefix}-panel-${item.id}`}
+            aria-selected={item.id === value}
+            tabIndex={item.id === value ? 0 : -1}
+            onKeyDown={(event) => navigate(event, index)}
+            onClick={() => onChange(item.id)}
+          >
             {item.label}
           </button>
         ))}
       </div>
       {items.map((item) => (
-        <div key={item.id} role="tabpanel" id={`${prefix}-panel-${item.id}`}
-          aria-labelledby={`${prefix}-tab-${item.id}`} hidden={item.id !== value} tabIndex={0}>
+        <div
+          key={item.id}
+          role="tabpanel"
+          id={`${prefix}-panel-${item.id}`}
+          aria-labelledby={`${prefix}-tab-${item.id}`}
+          hidden={item.id !== value}
+          tabIndex={0}
+        >
           {item.content}
         </div>
       ))}
@@ -131,11 +174,22 @@ export function Modal({ open, onClose, title, children }) {
   }, [open]);
 
   return (
-    <dialog ref={ref} className="ui-card" aria-labelledby={titleId}
-      onCancel={(event) => { event.preventDefault(); onClose(); }}>
+    <dialog
+      ref={ref}
+      className="ui-card"
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
       <div className="mb-5 flex items-center justify-between gap-3">
-        <h2 className="ui-title" id={titleId}>{title}</h2>
-        <Button variant="secondary" onClick={onClose}>Close</Button>
+        <h2 className="ui-title" id={titleId}>
+          {title}
+        </h2>
+        <Button variant="secondary" onClick={onClose}>
+          Close
+        </Button>
       </div>
       {children}
     </dialog>
@@ -154,13 +208,25 @@ export function EmptyState({ title, description, action }) {
 
 export function ErrorState({ children, onRetry }) {
   return (
-    <div role="alert" className="flex items-center justify-between gap-3 rounded-xl bg-red-50 p-4 text-red-800">
+    <div
+      role="alert"
+      className="flex items-center justify-between gap-3 rounded-xl bg-red-50 p-4 text-red-800"
+    >
       <p>{children}</p>
-      {onRetry && <Button variant="secondary" onClick={onRetry}>Retry</Button>}
+      {onRetry && (
+        <Button variant="secondary" onClick={onRetry}>
+          Retry
+        </Button>
+      )}
     </div>
   );
 }
 
 export function Skeleton({ className = "h-4 w-full" }) {
-  return <div aria-hidden="true" className={`animate-pulse rounded-lg bg-gray-100 ${className}`} />;
+  return (
+    <div
+      aria-hidden="true"
+      className={`animate-pulse rounded-lg bg-gray-100 ${className}`}
+    />
+  );
 }

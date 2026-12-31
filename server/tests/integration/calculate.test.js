@@ -3,9 +3,7 @@ import request from "supertest";
 import app from "../../app.js";
 
 const validRequest = {
-  appliances: [
-    { name: "Fan", power: 60, hours: 8, days: 365, units: 2 },
-  ],
+  appliances: [{ name: "Fan", power: 60, hours: 8, days: 365, units: 2 }],
   gridTariff: 100,
   gridHours: 12,
   fuelPrice: 1_000,
@@ -17,7 +15,9 @@ const validRequest = {
 
 describe("POST /api/calculate", () => {
   it("returns a full calculation for valid inputs", async () => {
-    const response = await request(app).post("/api/calculate").send(validRequest);
+    const response = await request(app)
+      .post("/api/calculate")
+      .send(validRequest);
 
     expect(response.status).toBe(200);
     expect(response.body.energy.annualKWh).toBeCloseTo(350.4);

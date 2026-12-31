@@ -145,8 +145,8 @@ export default function LeadModal({
             </p>
             <div className="flex flex-col items-center gap-1 mb-6 text-xs text-gray-400">
               <span>
-                ✔ Free consultation &nbsp;·&nbsp; ✔ No obligation &nbsp;·&nbsp;
-                ✔ No spam
+                ✔ Free consultation &nbsp;·&nbsp; ✔ No obligation
+                &nbsp;·&nbsp; ✔ No spam
               </span>
               <span className="text-teal-500 font-medium">
                 💡 No pressure. Just clear, honest recommendations.
@@ -303,12 +303,15 @@ export default function LeadModal({
             )}
 
             <label className="flex gap-3 text-sm text-gray-700">
-              <input type="checkbox" required className="mt-1 self-start" />
-              I agree to share my contact details, location and energy assessment with the first verified local installer who claims this request.
+              <input type="checkbox" required className="mt-1 self-start" />I
+              agree to share my contact details, location and energy assessment
+              with the first verified local installer who claims this request.
             </label>
             <label className="flex items-start gap-3 text-sm text-gray-700">
               <input type="checkbox" name="reassign" className="mt-1" />
-              If the first installer does not record contact within 24 hours, share my request with one more verified installer. This is optional.
+              If the first installer does not record contact within 24 hours,
+              share my request with one more verified installer. This is
+              optional.
             </label>
             {/* Submit */}
             <button

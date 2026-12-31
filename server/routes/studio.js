@@ -105,14 +105,12 @@ for (const shared of [true, false]) {
     }
     const modelKey = action === "create" ? randomUUID() : old.key;
     await read(
-      db
-        .from("gs_model_events")
-        .insert({
-          owner_id: owner,
-          author_id: req.user.id,
-          model_key: modelKey,
-          data,
-        }),
+      db.from("gs_model_events").insert({
+        owner_id: owner,
+        author_id: req.user.id,
+        model_key: modelKey,
+        data,
+      }),
     );
     res.status(201).json({ key: modelKey });
   });

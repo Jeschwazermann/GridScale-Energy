@@ -42,16 +42,21 @@ app.use(
   }),
 );
 
-app.use(express.json({ limit: "5mb", verify(req,res,buffer) {
-  if (req.path === "/api/billing/webhook") req.rawBody = buffer;
-}}));
+app.use(
+  express.json({
+    limit: "5mb",
+    verify(req, res, buffer) {
+      if (req.path === "/api/billing/webhook") req.rawBody = buffer;
+    },
+  }),
+);
 app.use(
   morgan("short", {
     stream: { write: (message) => logger.info(message.trim()) },
   }),
 );
 
-app.use("/api/studio",studio);
+app.use("/api/studio", studio);
 app.use("/api/admin", admin);
 app.use("/api/billing", billing);
 app.use("/api", calculatorRoutes);

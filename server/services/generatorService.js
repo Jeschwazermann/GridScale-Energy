@@ -7,7 +7,12 @@
  * @param {number} maintenancePercent - Maintenance overhead as decimal (default: 0.10)
  * @returns {Object} Generator cost breakdown
  */
-export const generatorCost = (energy, fuelPrice, efficiency, maintenancePercent = 0.10) => {
+export const generatorCost = (
+  energy,
+  fuelPrice,
+  efficiency,
+  maintenancePercent = 0.1,
+) => {
   const costPerKWh = fuelPrice / efficiency;
 
   // Only charge for the hours grid is NOT available

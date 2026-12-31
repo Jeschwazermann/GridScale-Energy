@@ -75,7 +75,9 @@ export const sizeSystem = (
   const inverterRequiredKw = continuousPeakKw * SAFETY_FACTOR * SURGE_FACTOR;
 
   // Select the smallest standard size that covers the requirement
-  let inverterKva = INVERTER_SIZES.find((s) => s >= inverterRequiredKw && s <= maxInverterKva);
+  let inverterKva = INVERTER_SIZES.find(
+    (s) => s >= inverterRequiredKw && s <= maxInverterKva,
+  );
   const exceedsRange = !inverterKva;
   if (!inverterKva) {
     inverterKva = Math.min(
@@ -123,7 +125,9 @@ export const sizeSystem = (
       ratingKw: parseFloat((inverterKva * 0.8).toFixed(1)),
       continuousPeakKw: parseFloat(continuousPeakKw.toFixed(2)),
       peakLoadSource: peakLoadKw != null ? "appliance_list" : "estimated",
-      label: exceedsRange ? "Outside standard sizing range. Engineering review required." : `${inverterKva}kVA inverter (${(inverterKva * 0.8).toFixed(1)}kW)`,
+      label: exceedsRange
+        ? "Outside standard sizing range. Engineering review required."
+        : `${inverterKva}kVA inverter (${(inverterKva * 0.8).toFixed(1)}kW)`,
     },
     panels: {
       count: panelCount,

@@ -10,7 +10,12 @@ import {
 } from "../../../../server/services/design.js";
 import { seed, fields } from "../../../../server/services/equipment.js";
 vi.mock("../../services/installerApi", () => ({
-  studio: { update: vi.fn(), library: vi.fn(), history: vi.fn(), calculate: vi.fn() },
+  studio: {
+    update: vi.fn(),
+    library: vi.fn(),
+    history: vi.fn(),
+    calculate: vi.fn(),
+  },
 }));
 afterEach(cleanup);
 it("takes an assessment through the study screen with draft-only unpriced results", async () => {
@@ -56,23 +61,39 @@ it("filters sizing models and selects new private equipment without resetting th
   });
   studio.history.mockResolvedValue({ data: [] });
   studio.update.mockResolvedValue({ data: { key: "custom" } });
-  render(<MemoryRouter><Studio /></MemoryRouter>);
+  render(
+    <MemoryRouter>
+      <Studio />
+    </MemoryRouter>,
+  );
   const project = await screen.findByLabelText("Project");
   fireEvent.change(project, { target: { value: "Shop" } });
   expect(screen.queryByText(/Unpriced/i)).toBeNull();
   fireEvent.click(screen.getByText(/Jinko JKM575/, { selector: "summary" }));
-  fireEvent.change(screen.getByLabelText("PV module brand"), { target: { value: "LONGi" } });
-  fireEvent.change(screen.getByLabelText("Search PV module"), { target: { value: "550" } });
+  fireEvent.change(screen.getByLabelText("PV module brand"), {
+    target: { value: "LONGi" },
+  });
+  fireEvent.change(screen.getByLabelText("Search PV module"), {
+    target: { value: "550" },
+  });
   expect(screen.queryByText(/CS6W-550/)).toBeNull();
   fireEvent.click(screen.getByText(/LONGi LR5-72HPH-550/));
   fireEvent.click(screen.getByText("+ Add custom equipment"));
   const form = screen.getByText("Add model").closest("form");
-  const module = seed.find(m => m.ready && m.kind === "module");
+  const module = seed.find((m) => m.ready && m.kind === "module");
   for (const [name, value] of Object.entries({
-    ...module.specs, name: "Example X", source: module.source,
-  })) fireEvent.change(form.elements.namedItem(name), { target: { value } });
+    ...module.specs,
+    name: "Example X",
+    source: module.source,
+  }))
+    fireEvent.change(form.elements.namedItem(name), { target: { value } });
   fireEvent.submit(form);
-  expect(await screen.findByText(/Example X .*Private/, { selector: "summary" })).toBeVisible();
+  expect(
+    await screen.findByText(/Example X .*Private/, { selector: "summary" }),
+  ).toBeVisible();
   expect(project).toHaveValue("Shop");
-  expect(studio.update).toHaveBeenCalledWith(false, expect.objectContaining({ action: "create" }));
+  expect(studio.update).toHaveBeenCalledWith(
+    false,
+    expect.objectContaining({ action: "create" }),
+  );
 });

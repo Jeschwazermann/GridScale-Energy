@@ -1,5 +1,11 @@
 import { it, expect } from "vitest";
-import { formatNaira, formatDate, formatEnergy, formatCapacity, formatPercent } from "./formatters";
+import {
+  formatNaira,
+  formatDate,
+  formatEnergy,
+  formatCapacity,
+  formatPercent,
+} from "./formatters";
 
 it("distinguishes missing values from zero", () => {
   expect(formatNaira(null)).toBe("—");

@@ -1,5 +1,5 @@
 import { supabaseForUser } from "../lib/supabase.js";
-import {AppError} from "../utils/AppError.js";
+import { AppError } from "../utils/AppError.js";
 
 /* GET /api/installer/customers */
 export const getCustomers = async (req, res, next) => {
