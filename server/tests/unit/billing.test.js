@@ -46,3 +46,13 @@ it.each([1,50])("renders a complete PDF for %i loads without Chrome",async count
   expect(pdf.subarray(-10).toString()).toContain("%%EOF");
   expect(pdf.toString("latin1").match(/\/Type \/Page\b/g).length).toBeGreaterThanOrEqual(count===1?2:3);
 });
+
+it("labels higher solar costs as additional costs and preserves the report date",()=>{
+  const snapshot=reportSnapshot({appliances:[{name:"Fan",power:60,units:1,hours:4}],gridHours:24,gridTariff:50,capex:5000000,lifespan:20});
+  const doc=reportDocument(snapshot);
+  expect(JSON.stringify(doc.content)).toContain("ADDITIONAL ANNUAL COST");
+  expect(JSON.stringify(doc.content)).toContain("No payback");
+  expect(JSON.stringify(doc.header())).toContain("GS-");
+  delete snapshot.assessedAt;
+  expect(JSON.stringify(reportDocument(snapshot).header())).not.toContain("Invalid Date");
+});
