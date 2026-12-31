@@ -48,8 +48,8 @@ const study = (changes = {}, models = priced) =>
     worstMonth: 3.8,
   });
 it("validates sources, reference status, price ages and revision isolation", () => {
-  expect(new Set(seed.map((m) => m.key)).size).toBe(183);
-  expect(priced).toHaveLength(23);
+  expect(new Set(seed.map((m) => m.key)).size).toBe(209);
+  expect(priced).toHaveLength(46);
   for (const m of priced) expect(validateModel(m).kind).toBe(m.kind);
   expect(() => study({ battery: seed[0].key })).toThrow();
   const m = priced.find((m) => m.market);

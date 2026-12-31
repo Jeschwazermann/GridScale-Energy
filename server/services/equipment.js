@@ -256,6 +256,71 @@ add(
     bankV: 48,
   },
 );
+// STC ratings in manufacturer table order, excluding NOCT columns.
+function moduleRange(name, source, vocPct, lengthMm, rows) {
+  for (const [watts, vmp, imp, voc, isc] of rows)
+    add("module", name(watts), source, {
+      watts, vmp, imp, voc, isc, vocPct, lengthMm, widthMm: 1134,
+    });
+}
+moduleRange(w => `Canadian Solar CS6W-${w}MS`,
+  "https://static.csisolar.com/wp-content/uploads/sites/2/2020/06/02130028/CS-Datasheet-HiKu6_CS6W-MS_v2.2_AU-30mm-frame.pdf#page=2", -0.26, 2261, [
+    [530, 40.9, 12.96, 48.8, 13.8],
+    [535, 41.1, 13.02, 49, 13.85],
+    [540, 41.3, 13.08, 49.2, 13.9],
+    [545, 41.5, 13.14, 49.4, 13.95],
+    [550, 41.7, 13.2, 49.6, 14],
+    [555, 41.9, 13.25, 49.8, 14.05],
+  ]);
+moduleRange(w => `LONGi LR5-72HPH-${w}M`,
+  "https://static.longi.com/Hi_MO_5m_LR_5_72_HPH_540_560_M_35_35_and_15_G2_V16_b8597c604e.pdf#page=2", -0.265, 2278, [
+    [540, 41.65, 12.97, 49.5, 13.85],
+    [545, 41.8, 13.04, 49.65, 13.92],
+    [550, 41.95, 13.12, 49.8, 13.98],
+    [555, 42.1, 13.19, 49.95, 14.04],
+    [560, 42.25, 13.26, 50.1, 14.1],
+  ]);
+moduleRange(w => `JA Solar JAM72S30-${w}/MR/1500V`,
+  "https://www.jasolar.com/uploadfile/2023/0525/20230525053534178.pdf#page=2", -0.275, 2278, [
+    [530, 41.31, 12.83, 49.3, 13.72],
+    [535, 41.47, 12.9, 49.45, 13.79],
+    [540, 41.64, 12.97, 49.6, 13.86],
+    [545, 41.8, 13.04, 49.75, 13.93],
+    [550, 41.96, 13.11, 49.9, 14],
+    [555, 42.11, 13.18, 50.02, 14.07],
+  ]);
+// Cap load VA at rated watts for preliminary sizing. Grid export VA
+// and short-duration peak VA are not continuous load ratings.
+for (const [code, watts, pvWatts] of [
+  [4836, 3600, 5400], [4840, 4000, 6000],
+  [4846, 4600, 7000], [4860, 6000, 9000],
+]) {
+  add("inverter", `SRNE HESP${code}S100-H`,
+    "https://www.srnesolar.com/userfiles/files/2025/06/17/SRNE_HESP%20series%20EU_48V_3.6~6kW_230V_Single%20phase_Solar%20Hybrid%20Inverter_User%20Manual_V2.7%5B20250526%5D.pdf#page=57", {
+      watts, va: watts, surgeVA: watts * 2, pvWatts,
+      mpptMin: 120, mpptMax: 450, maxVoc: 500, trackers: 2,
+      inputA: 16, iscA: 27, chargeA: 100, bankV: 48,
+    });
+}
+add("battery", "Dyness DL5.0C",
+  "https://www.dyness.com/Public/Uploads/uploadfile/files/20241023/DynessDL5.0CdatasheetEN.pdf#page=2",
+  { volts: 51.2, ah: 100, minV: 44.8, recommendedA: 50, maxA: 100, parallel: 50, bankV: 48 });
+add("battery", "Pylontech US5000",
+  "https://en.pylontech.com.cn/profile/upload/2024/09/25/RESS-Installation%20Manual-US5000%20US5000-B%205PMPA08-00219_V1.0_20240925124144A058.pdf#page=11",
+  { volts: 48, ah: 100, minV: 43.5, recommendedA: 80, maxA: 100, parallel: 16, bankV: 48 });
+
+// Reference only. Do not substitute a timed peak for a continuous limit
+// or a charge-controller output rating for a tracker input limit.
+add("battery", "Felicity Solar LPBF48100-S",
+  "https://www.felicitysolar.com/u_file/2311/16/file/LPBF-SSpecifications.pdf#page=4",
+  { volts: 51.2, minV: 48, recommendedA: 50, parallel: 6 }, false);
+add("inverter", "MUST PV18-5248 PRO",
+  "https://www.mustpower.com/product/pv1800-pro-series-26-2kw/",
+  { watts: 5200, surgeWatts: 10400, bankV: 48 }, false);
+add("optimizer", "Huawei SUN2000-600W-P",
+  "https://solar.huawei.com/-/media/Solar/attachment/pdf/eu/datasheet/SUN2000-600W-P.pdf",
+  { watts: 600 }, false);
+
 export function catalogue(rows, now = Date.now()) {
   const models = new Map(seed.map((m) => [m.key, { ...m }]));
   for (const { id, model_key: key, data } of rows) {

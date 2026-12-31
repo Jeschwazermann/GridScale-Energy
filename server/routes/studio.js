@@ -103,17 +103,18 @@ for (const shared of [true, false]) {
         };
       }
     }
+    const modelKey = action === "create" ? randomUUID() : old.key;
     await read(
       db
         .from("gs_model_events")
         .insert({
           owner_id: owner,
           author_id: req.user.id,
-          model_key: action === "create" ? randomUUID() : old.key,
+          model_key: modelKey,
           data,
         }),
     );
-    res.sendStatus(201);
+    res.status(201).json({ key: modelKey });
   });
 }
 const designs = (req) =>

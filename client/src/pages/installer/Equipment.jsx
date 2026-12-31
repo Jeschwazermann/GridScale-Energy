@@ -25,7 +25,7 @@ const names = {
   surgeVA: "Surge VA",
   pvWatts: "Maximum PV W",
 };
-function ModelForm({ model, fields, submit }) {
+export function ModelForm({ model, fields, submit }) {
   const [kind, setKind] = useState(model?.kind || "module");
   return (
     <form

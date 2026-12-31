@@ -3,7 +3,8 @@ import { useLocation, useOutletContext } from "react-router-dom";
 import { studio } from "../../services/installerApi";
 import { Button, Card, Input, Select } from "../../components/installer/ui";
 import StudyResults from "./StudyResults";
-import Equipment from "./Equipment";
+import EquipmentPicker from "./EquipmentPicker";
+import Equipment, { ModelForm } from "./Equipment";
 
 const templates = {
   Home: [
@@ -94,6 +95,7 @@ export default function Studio({ hidden }) {
     [row, setRow] = useState(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
+    [adding, setAdding] = useState(false),
     [library, setLibrary] = useState(false),
     [parent, setParent] = useState(null),
     [assessment, setAssessment] = useState(context?.assessment?.id);
@@ -121,6 +123,21 @@ export default function Studio({ hidden }) {
     setInput({ ...input, ...patch });
     setRow(null);
     setError("");
+  }
+  async function createModel(payload) {
+    setBusy(true);
+    setError("");
+    try {
+      const { data: { key } } = await studio.update(false, payload);
+      const model = { ...payload.model, key, ready: true, private: true };
+      setData({ ...data, models: [...data.models, model] });
+      edit({ [model.kind]: key });
+      setAdding(false);
+    } catch (e) {
+      setError(e.response?.data?.message || "Unable to save equipment.");
+    } finally {
+      setBusy(false);
+    }
   }
   async function run(save, id) {
     setBusy(true);
@@ -315,36 +332,25 @@ export default function Studio({ hidden }) {
               <Card className="space-y-4">
                 <h2 className="ui-title">02 / Select equipment</h2>
                 <div className={grid}>
-                  {Object.keys(data.fields).map((k) => {
-                    const models = data.models.filter(
-                      (m) => m.ready && m.kind === k,
-                    );
-                    return (
-                      <Select
-                        key={k}
-                        label={
-                          k === "module"
-                            ? "PV module"
-                            : k === "battery"
-                              ? "Battery"
-                              : "Inverter"
-                        }
-                        value={input[k] || ""}
-                        onChange={(e) => edit({ [k]: e.target.value })}
-                      >
-                        <option value="">Select active model</option>
-                        {models.map((m) => (
-                          <option key={m.key} value={m.key}>
-                            {m.name} ·{" "}
-                            {m.price
-                              ? "₦" + m.price.sell.toLocaleString()
-                              : "Unpriced"}
-                          </option>
-                        ))}
-                      </Select>
-                    );
-                  })}
+                  {Object.keys(data.fields).map((k) => (
+                    <EquipmentPicker
+                      key={k}
+                      label={{module: "PV module", inverter: "Inverter", battery: "Battery"}[k]}
+                      models={data.models.filter(m => m.ready && m.kind === k)}
+                      value={input[k]}
+                      onChange={key => edit({ [k]: key })}
+                    />
+                  ))}
                 </div>
+                <Button variant="secondary" onClick={() => setAdding(!adding)}>
+                  {adding ? "Cancel" : "+ Add custom equipment"}
+                </Button>
+                {adding && (
+                  <div className="space-y-3 rounded-lg border p-4">
+                    <p>Save a private model and select it for this study. Use the exact ratings from the manufacturer’s datasheet.</p>
+                    <ModelForm fields={data.fields} submit={createModel} />
+                  </div>
+                )}
                 <h3 className="font-semibold">Additional BOQ items</h3>
                 <p className="ui-caption">
                   Pricing only. Verify each part against the system before
@@ -352,27 +358,14 @@ export default function Studio({ hidden }) {
                 </p>
                 {input.extras.map((item, i) => (
                   <div key={i} className={grid}>
-                    <Select
+                    <EquipmentPicker
                       label="Item"
+                      models={data.models}
                       value={item.key}
-                      onChange={(e) =>
-                        edit({
-                          extras: input.extras.map((x, j) =>
-                            i === j ? { ...x, key: e.target.value } : x,
-                          ),
-                        })
-                      }
-                    >
-                      <option value="">Choose equipment</option>
-                      {data.models.map((m) => (
-                        <option key={m.key} value={m.key}>
-                          {m.name} ·{" "}
-                          {m.price
-                            ? "₦" + m.price.sell.toLocaleString()
-                            : "Unpriced"}
-                        </option>
-                      ))}
-                    </Select>
+                      onChange={key => edit({
+                        extras: input.extras.map((x, j) => i === j ? { ...x, key } : x),
+                      })}
+                    />
                     <Input
                       label="Quantity"
                       type="number"
